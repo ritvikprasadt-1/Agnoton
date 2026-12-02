@@ -31,3 +31,15 @@ This slice implements the Phase 0 scaffold and early spike harnesses. The previe
 - Added Keystore-encrypted DataStore for settings, chat history and the signed gateway session.
 - Added Gateway v0 configuration, signed sessions, SQLite Durable Object quotas, a spend reservation and provider failover. [Gateway runbook](../gateway/README.md)
 - The physical OPPO result above is for the Phase 0 build. Physical Phase 1 performance and TalkBack are pending. Live gateway credentials and a deployment route are pending.
+
+### Phase 1 verification
+
+| Check | Result |
+| --- | --- |
+| Build and install | Gradle checks, Kotlin tests and both release flavours passed in CI. Both installed and reached Chat on an Android 16 emulator. [Run](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/46870133914) · [Play test APK](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/46870133914/artifacts/15597367972) |
+| UI on a compact screen | Reviewed the 320 × 640 emulator captures. The welcome button and both starter prompts are visible. [Welcome](evidence/phase1-welcome.png) · [Chat](evidence/phase1-chat.png) |
+| Keyless chat and persistence | Emulator verified the local answer, history and Reduce Motion after force-stop. The debug fixture issued one signed session, streamed two backup replies and reused the stored session after force-stop. [Android evidence](evidence/phase1-android.txt) |
+| Gateway | All 15 Node tests passed. Local Workerd served the signed session and streamed failover through two HTTP fixtures. A SQLite budget rejected the request that would exceed the cap. [Output](evidence/phase1-gateway.txt) |
+| Cold start | Fresh emulator launches took 2,299 ms for Play and 2,634 ms for Power. Play took 1,560 ms after force-stop. The 1.5 s target and the physical OPPO measurement remain open. |
+
+The new app uses Android system fonts and a Compose-drawn orb. Bundled typography, physical TalkBack, text scaling at 200%, and physical Phase 1 verification remain open. Live cloud chat needs a hosted Worker and two configured providers. Phase 2 starts after the remaining foundation checks.

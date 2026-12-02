@@ -14,10 +14,15 @@ Use JDK 21, Android platform 36 and Android build-tools 35.0.0. The minimum Andr
 ```sh
 ./gradlew check
 ./gradlew -Pphase0SmokeSigning=true :app:assemblePlayRelease :app:assemblePowerRelease
+./gradlew -PagnotonGatewayUrl=http://127.0.0.1:8788 :app:assemblePlayDebug
 bash scripts/emulator-smoke.sh
 ```
 
-The smoke script expects one booted Android emulator or an authorized test phone. The signing flag uses the Android debug key for local installation. Store distribution requires owner-controlled signing.
+The smoke script expects one booted Android emulator and Node 24. The debug APK uses the local gateway fixture. The signing flag uses the Android debug key for local installation. Store distribution requires owner-controlled signing.
+
+## Test from an Android phone
+
+Download the Play artifact, extract the ZIP, and open `app-play-release.apk`. Start with **Calculate 24 × 18** in Chat. [Play test APK](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/46870133914/artifacts/15597367972)
 
 ## Project status
 
