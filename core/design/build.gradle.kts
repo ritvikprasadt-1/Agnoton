@@ -22,7 +22,10 @@ android {
                 .toInt()
     }
     buildFeatures { compose = true }
-    lint { warningsAsErrors = true }
+    lint {
+        warningsAsErrors = true
+        disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+    }
 }
 
 kotlin {

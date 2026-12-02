@@ -28,7 +28,9 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - name: Check, test and build both release APKs
-        run: ./gradlew --console=plain -Pphase0SmokeSigning=true check :app:assemblePlayRelease :app:assemblePowerRelease
+        run: >-
+          ./gradlew --console=plain -Pphase0SmokeSigning=true check
+          :app:lintPlayRelease :app:lintPowerRelease :app:assemblePlayRelease :app:assemblePowerRelease
       - name: Verify signatures and report APK sizes
         run: |
           mkdir -p build/phase0-smoke
