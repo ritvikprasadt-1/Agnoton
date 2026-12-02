@@ -45,7 +45,7 @@ class FoundationViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
     private val store = application.foundationStore
-    private val gateway = BrainGateway()
+    private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     private val noticeValue = MutableStateFlow<String?>(null)

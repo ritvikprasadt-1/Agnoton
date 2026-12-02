@@ -110,14 +110,21 @@ internal class BrainGateway {
                 messages.takeLast(HISTORY_TURNS).map {
                     ChatTurn(if (it.role == Role.User) "user" else "assistant", it.text)
                 }
-            val body = ChatRequest(turns, if (mode == BrainMode.Smart) "agnoton-smart" else "agnoton-fast")
+            val payload = ChatRequest(turns, if (mode == BrainMode.Smart) "agnoton-smart" else "agnoton-fast")
+            val fullBody = json.encodeToString(payload)
+            val body =
+                if (fullBody.encodeToByteArray().size <= MAX_REQUEST_BYTES) {
+                    fullBody
+                } else {
+                    json.encodeToString(payload.copy(messages = turns.takeLast(1)))
+                }
             val request =
                 Request
                     .Builder()
                     .url(endpoint(session.gateway, "/v1/chat"))
                     .header("Authorization", "Bearer " + session.token)
                     .header("Accept", "text/event-stream")
-                    .post(json.encodeToString(body).toRequestBody(contentType))
+                    .post(body.toRequestBody(contentType))
                     .build()
             val call = client.newCall(request)
             call.enqueue(
@@ -273,6 +280,7 @@ private fun readEvents(
 internal const val STATUS_UNAUTHORIZED = 401
 private const val STATUS_RATE_LIMIT = 429
 private const val MAX_TOKEN_CHARS = 2048
+private const val MAX_REQUEST_BYTES = 30_000
 private const val MAX_CONFIG_BYTES = 16_384L
 private const val MAX_EVENT_CHARS = 32_768L
 private const val HISTORY_TURNS = 6

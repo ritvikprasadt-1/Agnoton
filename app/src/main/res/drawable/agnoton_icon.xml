@@ -10,7 +10,9 @@
         android:strokeColor="#9CFAB3"
         android:strokeWidth="2"
         android:pathData="M24,9 A15,15 0,1 0,24 39 A15,15 0,1 0,24 9" />
-    <path
-        android:fillColor="#9CFAB3"
-        android:pathData="M24,18 A6,6 0,1 0,24 30 A6,6 0,1 0,24 18" />
+    <group android:name="core" android:pivotX="24" android:pivotY="24">
+        <path
+            android:fillColor="#9CFAB3"
+            android:pathData="M24,18 A6,6 0,1 0,24 30 A6,6 0,1 0,24 18" />
+    </group>
 </vector>

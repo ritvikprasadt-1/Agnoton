@@ -70,6 +70,7 @@ jobs:
             core/design/build/reports/
             app/build/outputs/apk/*/release/*.apk
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: agnoton-play
           path: app/build/outputs/apk/play/release/app-play-release.apk

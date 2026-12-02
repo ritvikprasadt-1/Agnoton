@@ -20,7 +20,7 @@ Phase 1 foundation work started at the owner’s direction while the physical sp
 - Provide access to an authorized device test session or share the test logs from the phones. Keep the reported model and Android build in each result.
 - Configure two compatible completion provider credentials in a Worker test environment using secret bindings. The local fixtures need no credentials.
 
-## Self-review
+## Phase 0 self-review
 
 This slice implements the Phase 0 scaffold and early spike harnesses. The preview has a minimal dark theme and static launch screen. The product theme, preferences, launch animation and app features are scheduled for later phases. Release smoke signing is for test installs. The physical Power edition install, TalkBack, device performance and the remaining spike harnesses and measurements are open. The scene timing and single launch samples are from test environments. CI includes the Android build, gateway tests and emulator smoke test. Automated dependency licence and secret checks remain open.
 

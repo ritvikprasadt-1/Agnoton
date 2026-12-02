@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -52,6 +51,7 @@ import com.agnoton.app.data.FoundationState
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 import com.agnoton.design.AgnotonTheme
+import com.agnoton.design.ChatGlyph
 import com.agnoton.design.CoreOrb
 
 private enum class Tab(
@@ -59,7 +59,7 @@ private enum class Tab(
     val label: String,
     val icon: ImageVector,
 ) {
-    Chat("chat", "Chat", Icons.Filled.Home),
+    Chat("chat", "Chat", ChatGlyph),
     History("history", "History", Icons.Filled.DateRange),
     Settings("settings", "Settings", Icons.Filled.Settings),
 }
@@ -95,7 +95,12 @@ fun AgnotonApp(
             val current = state
             when {
                 current == null -> Opening(locked)
-                !current.preferences.onboarded -> Onboarding { model.updatePreferences { it.copy(onboarded = true) } }
+                !current.preferences.onboarded -> {
+                    Box {
+                        Onboarding { model.updatePreferences { it.copy(onboarded = true) } }
+                        SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+                    }
+                }
                 else -> Workspace(current, model, messages)
             }
         }
@@ -122,35 +127,45 @@ private fun Onboarding(onContinue: () -> Unit) {
             modifier =
                 Modifier
                     .widthIn(max = AgnotonSize.readingWidth)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(AgnotonSpacing.large),
+                    .fillMaxSize()
+                    .padding(horizontal = AgnotonSpacing.large, vertical = AgnotonSpacing.inset),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CoreOrb(Modifier.size(AgnotonSize.introOrb))
-            Text(
-                stringResource(R.string.name_agnoton),
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(AgnotonSpacing.small))
-            Text(
-                "A personal assistant for your phone.",
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(AgnotonSpacing.large))
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-                Column(
-                    Modifier.fillMaxWidth().padding(AgnotonSpacing.medium),
-                    verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
-                ) {
-                    Text("Local by default", style = MaterialTheme.typography.titleMedium)
-                    Text("Your conversations stay encrypted on this phone. You can enable cloud chat in Settings.")
-                }
-            }
-            Spacer(Modifier.height(AgnotonSpacing.medium))
+            WelcomeContent(Modifier.weight(1f))
+            Spacer(Modifier.height(AgnotonSpacing.gap))
             Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text("Get started") }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeContent(modifier: Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CoreOrb(Modifier.size(AgnotonSize.orb))
+        Text(
+            stringResource(R.string.name_agnoton),
+            style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(AgnotonSpacing.small))
+        Text(
+            "A personal assistant for your phone.",
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(AgnotonSpacing.medium))
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+            Column(
+                Modifier.fillMaxWidth().padding(AgnotonSpacing.inset),
+                verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
+            ) {
+                Text("Local by default", style = MaterialTheme.typography.titleMedium)
+                Text("Your chats stay encrypted on this phone. Enable cloud chat in Settings when you need it.")
+            }
         }
     }
 }

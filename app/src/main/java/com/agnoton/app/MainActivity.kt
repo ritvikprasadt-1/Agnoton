@@ -12,6 +12,7 @@ import com.agnoton.app.ui.AgnotonApp
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<FoundationViewModel>()
+    private var styledDark: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -21,6 +22,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun styleSystemBars(dark: Boolean) {
+        if (styledDark == dark) return
+        styledDark = dark
         val style =
             if (dark) {
                 SystemBarStyle.dark(Color.TRANSPARENT)

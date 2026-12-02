@@ -20,10 +20,17 @@ import re
 import sys
 from xml.etree import ElementTree
 root = ElementTree.parse(sys.argv[1])
+parents = {child: parent for parent in root.iter() for child in parent}
 label = sys.argv[2]
 for node in root.iter('node'):
-    if label not in (node.get('text'), node.get('content-desc')):
+    values = (node.get('text', ''), node.get('content-desc', ''))
+    if not any(label == value or label in value.split(', ') for value in values):
         continue
+    checkable = node
+    while checkable.get('checkable') != 'true' and checkable in parents:
+        checkable = parents[checkable]
+    if checkable.get('checkable') == 'true':
+        node = checkable
     coordinates = [int(value) for value in re.findall(r'\d+', node.get('bounds', ''))]
     if len(coordinates) != 4:
         continue
@@ -105,7 +112,11 @@ grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"
 adb reverse tcp:8788 tcp:8788
 launch "$play" >/dev/null
 tap "Settings"
-adb shell input swipe 370 700 370 258 450
+read -r width height < <(adb shell wm size | tr -d '\r' | awk 'END {split($NF, a, "x"); print a[1], a[2]}')
+for _ in 1 2 3; do
+  if dump && find_label "Allow cloud chat" >/dev/null; then break; fi
+  adb shell input swipe "$((width/2))" "$((height*3/4))" "$((width/2))" "$((height/4))" 400
+done
 tap "Allow cloud chat"
 tap "Chat"
 trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
@@ -121,6 +132,10 @@ adb exec-out screencap -p > "$evidence_dir/play-gateway-reply.png"
 adb shell am force-stop "$play"
 launch "$play" >/dev/null
 send_prompt "Explain%stides"
+for _ in 1 2 3 4 5; do
+  if [[ "$(grep -c 'POST /v1/chat 200 backup' "$evidence_dir/gateway-fixture.txt")" == 2 ]]; then break; fi
+  sleep 1
+done
 [[ "$(grep -c 'POST /v1/session 200' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
 [[ "$(grep -c 'POST /v1/chat 200 backup' "$evidence_dir/gateway-fixture.txt")" == 2 ]]
 printf '%s\n' 'The gateway session survived a force-stop and both replies streamed through the backup.' | tee "$evidence_dir/gateway-persistence.txt"

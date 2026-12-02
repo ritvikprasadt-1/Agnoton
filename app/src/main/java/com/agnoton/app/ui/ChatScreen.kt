@@ -4,10 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -127,21 +130,24 @@ private fun Starter(
     reduceMotion: Boolean,
     onPrompt: (String) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = AgnotonSpacing.gap),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.inset),
-    ) {
-        CoreOrb(Modifier.size(AgnotonSize.orb), reduceMotion = reduceMotion)
-        Text("What’s on your mind?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-        Text(
-            "Try a prompt or write your own.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small)) {
-            StarterRow("Calculate 24 × 18", onPrompt)
-            StarterRow("What works offline?", onPrompt)
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val orbSize = if (maxWidth < AgnotonSize.narrowScreen) AgnotonSize.narrowOrb else AgnotonSize.orb
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = AgnotonSpacing.small),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
+        ) {
+            CoreOrb(Modifier.size(orbSize), reduceMotion = reduceMotion)
+            Text("What’s on your mind?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Text(
+                "Try a prompt or write your own.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small)) {
+                StarterRow("Calculate 24 × 18", onPrompt)
+                StarterRow("What works offline?", onPrompt)
+            }
         }
     }
 }
@@ -158,12 +164,16 @@ private fun StarterRow(
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(
-            Modifier.padding(AgnotonSpacing.inset),
+            Modifier.heightIn(min = AgnotonSize.tap).padding(horizontal = AgnotonSpacing.inset),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
         ) {
             Text(prompt, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text("↗", color = MaterialTheme.colorScheme.primary)
+            Text(
+                "↗",
+                modifier = Modifier.clearAndSetSemantics {},
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
