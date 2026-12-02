@@ -1,0 +1,24 @@
+Gateway v0 verification with local fixtures
+
+✔ provides configuration without exposing keys and fails closed without spend settings (22.893696ms)
+✔ issues a signed session and streams via the backup after a retryable primary response (56.925236ms)
+✔ rejects session floods from one IP (21.810529ms)
+✔ reserves worst-case spend before concurrent requests across two devices (20.281371ms)
+✔ enforces individual device energy and IP limits (290.773484ms)
+✔ streams the primary response and sends only the configured model and messages (67.669113ms)
+✔ fails over before sending a token when primary mode is rate-limit (42.124907ms)
+✔ fails over before sending a token when primary mode is unavailable (39.627703ms)
+✔ fails over before sending a token when primary mode is no-token (37.550545ms)
+✔ metadata alone does not prevent the first-token deadline from firing (2041.839574ms)
+✔ does not retry an invalid upstream request (5.061915ms)
+✔ rejects upstream redirects without following them (4.195016ms)
+✔ does not mix providers when streaming is interrupted after the first token (30.969085ms)
+✔ returns a bounded error when neither upstream can complete (5.240424ms)
+✔ rejects invalid credentials, roles and oversized bodies without an upstream call (1.294868ms)
+ℹ tests 15
+ℹ pass 15
+ℹ fail 0
+
+Workerd /v1/config and signed /v1/session passed
+SQLite quota reservation accepted 2 concurrent requests and rejected the third at a 10-micro cap
+Both accepted requests streamed from the backup after primary HTTP 503

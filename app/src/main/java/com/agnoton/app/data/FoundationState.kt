@@ -1,0 +1,57 @@
+package com.agnoton.app.data
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class Appearance { Dark, Light, System }
+
+@Serializable
+enum class BrainMode { Auto, Fast, Smart, Private }
+
+@Serializable
+enum class Role { User, Assistant }
+
+@Serializable
+data class Message(
+    val role: Role,
+    val text: String,
+    val brain: String = "",
+    val interrupted: Boolean = false,
+)
+
+@Serializable
+data class Conversation(
+    val id: String,
+    val title: String,
+    val updatedAt: Long,
+    val pinned: Boolean = false,
+    val messages: List<Message> = emptyList(),
+)
+
+@Serializable
+data class Preferences(
+    val onboarded: Boolean = false,
+    val appearance: Appearance = Appearance.Dark,
+    val reduceMotion: Boolean = false,
+    val mode: BrainMode = BrainMode.Auto,
+    val gatewayUrl: String = "",
+    val allowCloud: Boolean = false,
+)
+
+@Serializable
+data class DeviceSession(
+    val gateway: String,
+    val token: String,
+    val expiresAt: Long,
+)
+
+@Serializable
+data class FoundationState(
+    val preferences: Preferences = Preferences(),
+    val session: DeviceSession? = null,
+    val conversations: List<Conversation> = emptyList(),
+    val activeId: String? = null,
+) {
+    val active: Conversation?
+        get() = conversations.firstOrNull { it.id == activeId }
+}

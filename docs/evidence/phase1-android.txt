@@ -1,0 +1,26 @@
+GitHub Actions run 46870133914
+Source 232d84e9b07cf016cd7338929d7aa1001f6dbf3c
+Device sdk_gphone64_x86_64, Android 16 (API 36)
+Release Play version 0.1.0, min SDK 26, target SDK 36
+
+Gradle check, ktlint, detekt, Android lint for both release flavours and the release builds passed.
+Play and Power APK signature verification passed.
+Play and Power installed and opened. Onboarding reached Chat in both editions.
+Local chat returned 432 and appeared in History.
+Local chat and Reduce Motion survived a force-stop.
+
+Android debug gateway test through the local HTTP fixture
+POST /v1/session 200
+POST /v1/chat 200 backup
+POST /v1/chat 200 backup
+The two streamed replies reused one signed session before and after a force-stop.
+
+Single emulator cold-start samples from am start -W
+Play fresh install 2299 ms
+Power fresh install 2634 ms
+Play after force-stop 1560 ms
+The cold-start target is still open.
+
+Run https://github.com/ritvikprasadt-1/Agnoton/actions/runs/46870133914
+Play APK artifact 15597367972
+Full evidence artifact 15598710648
