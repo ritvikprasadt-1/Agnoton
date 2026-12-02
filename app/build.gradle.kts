@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
 }
@@ -25,8 +26,11 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = 2
+        versionName = "0.1.0"
+        val gateway = providers.gradleProperty("agnotonGatewayUrl").orNull.orEmpty()
+        require(gateway.matches(Regex("""[A-Za-z0-9:/.-]*"""))) { "Expected a plain HTTPS base URL" }
+        buildConfigField("String", "GATEWAY_URL", "\"" + gateway + "\"")
     }
 
     flavorDimensions += "distribution"
@@ -40,7 +44,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     buildTypes {
         release {
@@ -72,5 +79,14 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.splashscreen)
+    implementation(libs.navigation.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.ktx)
+    implementation(libs.datastore)
+    implementation(libs.serialization.json)
+    implementation(libs.okhttp)
+    implementation(libs.compose.icons)
     debugImplementation(libs.webkit)
+    testImplementation(libs.junit)
 }

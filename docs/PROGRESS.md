@@ -1,6 +1,6 @@
 # Progress
 
-Phase 0 is in progress. The owner confirmed Agnoton starts from a greenfield checkout. The [audit](AUDIT.md) uses the Roamies demo as an interaction reference.
+Phase 1 foundation work started at the owner’s direction while the physical spikes and live provider checks continue. The owner confirmed Agnoton starts from a greenfield checkout. The [audit](AUDIT.md) uses the Roamies demo as an interaction reference.
 
 ## Acceptance and evidence
 
@@ -24,6 +24,10 @@ Phase 0 is in progress. The owner confirmed Agnoton starts from a greenfield che
 
 This slice implements the Phase 0 scaffold and early spike harnesses. The preview has a minimal dark theme and static launch screen. The product theme, preferences, launch animation and app features are scheduled for later phases. Release smoke signing is for test installs. The physical Power edition install, TalkBack, device performance and the remaining spike harnesses and measurements are open. The scene timing and single launch samples are from test environments. CI includes the Android build, gateway tests and emulator smoke test. Automated dependency licence and secret checks remain open.
 
-## Next phase
+## Phase 1 foundation
 
-Phase 1 starts after the remaining Phase 0 gates. Its first slice adds navigation, the production design tokens and secure settings.
+- Added the Android splash, an animated Compose orb, dark, light and system palettes, and Reduce Motion.
+- Added onboarding, a chat composer, offline time and arithmetic, streaming cloud replies, a history tab, settings and Doctor.
+- Added Keystore-encrypted DataStore for settings, chat history and the signed gateway session.
+- Added Gateway v0 configuration, signed sessions, SQLite Durable Object quotas, a spend reservation and provider failover. [Gateway runbook](../gateway/README.md)
+- The physical OPPO result above is for the Phase 0 build. Physical Phase 1 performance and TalkBack are pending. Live gateway credentials and a deployment route are pending.

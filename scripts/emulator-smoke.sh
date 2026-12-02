@@ -2,24 +2,125 @@
 set -euo pipefail
 
 evidence_dir="build/phase0-smoke"
+ui_dump="$evidence_dir/current.xml"
 mkdir -p "$evidence_dir"
+
 adb shell getprop ro.product.model | tee "$evidence_dir/model.txt"
 adb shell getprop ro.build.version.release | tee "$evidence_dir/android-version.txt"
 adb shell input keyevent 82
 
+dump() {
+  adb shell uiautomator dump /sdcard/agnoton-smoke.xml >/dev/null
+  adb exec-out cat /sdcard/agnoton-smoke.xml > "$ui_dump"
+}
+
+find_label() {
+  python3 - "$ui_dump" "$1" <<'PY'
+import re
+import sys
+from xml.etree import ElementTree
+root = ElementTree.parse(sys.argv[1])
+label = sys.argv[2]
+for node in root.iter('node'):
+    if label not in (node.get('text'), node.get('content-desc')):
+        continue
+    coordinates = [int(value) for value in re.findall(r'\d+', node.get('bounds', ''))]
+    if len(coordinates) != 4:
+        continue
+    x1, y1, x2, y2 = coordinates
+    if x1 == x2 or y1 == y2:
+        continue
+    print((x1 + x2) // 2, (y1 + y2) // 2, node.get('checked', 'false'))
+    sys.exit(0)
+sys.exit(1)
+PY
+}
+
+wait_label() {
+  local label="$1"
+  for _ in 1 2 3 4 5 6; do
+    if dump && find_label "$label"; then return 0; fi
+    sleep 1
+  done
+  echo "Missing UI label $label" >&2
+  return 1
+}
+
+tap() {
+  local bounds x y checked
+  bounds="$(wait_label "$1")"
+  read -r x y checked <<< "$bounds"
+  adb shell input tap "$x" "$y"
+}
+
+launch() {
+  adb shell am start -W -n "$1/com.agnoton.app.MainActivity"
+}
+
 for edition in play power; do
   package_name=com.agnoton.app
-  label="Play edition"
-  if [[ "$edition" == power ]]; then
-    package_name+=.power
-    label="Power edition"
-  fi
+  if [[ "$edition" == power ]]; then package_name+=.power; fi
   apk="app/build/outputs/apk/$edition/release/app-$edition-release.apk"
   adb install -r "$apk" | tee "$evidence_dir/$edition-install.txt"
-  adb shell am start -W -n "$package_name/com.agnoton.app.MainActivity" | tee "$evidence_dir/$edition-launch.txt"
+  launch "$package_name" | tee "$evidence_dir/$edition-launch.txt"
   grep -q 'Status: ok' "$evidence_dir/$edition-launch.txt"
-  adb shell uiautomator dump /sdcard/agnoton-smoke.xml
-  adb exec-out cat /sdcard/agnoton-smoke.xml > "$evidence_dir/$edition-view.xml"
-  grep -q "$label" "$evidence_dir/$edition-view.xml"
-  adb exec-out screencap -p > "$evidence_dir/$edition.png"
+  wait_label "Get started" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/$edition-welcome.png"
+  tap "Get started"
+  wait_label "Calculate 24 × 18" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/$edition-chat.png"
 done
+
+play=com.agnoton.app
+launch "$play" >/dev/null
+tap "Calculate 24 × 18"
+wait_label "432" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/play-local-reply.png"
+tap "History"
+wait_label "Calculate 24 × 18" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/play-history.png"
+tap "Settings"
+tap "Reduce motion"
+read -r x y checked <<< "$(wait_label "Reduce motion")"
+[[ "$checked" == true ]]
+adb exec-out screencap -p > "$evidence_dir/play-settings.png"
+adb shell am force-stop "$play"
+launch "$play" > "$evidence_dir/play-restart.txt"
+wait_label "432" >/dev/null
+tap "Settings"
+read -r x y checked <<< "$(wait_label "Reduce motion")"
+[[ "$checked" == true ]]
+printf '%s\n' 'Local chat and Reduce Motion survived a force-stop.' | tee "$evidence_dir/play-persistence.txt"
+
+debug_apk="app/build/outputs/apk/play/debug/app-play-debug.apk"
+adb install -r "$debug_apk"
+node gateway/testing/emulator-fixture.mjs > "$evidence_dir/gateway-fixture.txt" 2>&1 &
+fixture_pid=$!
+trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+for _ in 1 2 3 4 5; do
+  if grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"; then break; fi
+  sleep 1
+done
+grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"
+adb reverse tcp:8788 tcp:8788
+launch "$play" >/dev/null
+tap "Settings"
+adb shell input swipe 370 700 370 258 450
+tap "Allow cloud chat"
+tap "Chat"
+trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
+send_prompt() {
+  tap "Message"
+  adb shell input text "$1"
+  adb shell input keyevent 4
+  tap "Send message"
+  wait_label "The backup is streaming." >/dev/null
+}
+send_prompt "Explain%sorbits"
+adb exec-out screencap -p > "$evidence_dir/play-gateway-reply.png"
+adb shell am force-stop "$play"
+launch "$play" >/dev/null
+send_prompt "Explain%stides"
+[[ "$(grep -c 'POST /v1/session 200' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
+[[ "$(grep -c 'POST /v1/chat 200 backup' "$evidence_dir/gateway-fixture.txt")" == 2 ]]
+printf '%s\n' 'The gateway session survived a force-stop and both replies streamed through the backup.' | tee "$evidence_dir/gateway-persistence.txt"

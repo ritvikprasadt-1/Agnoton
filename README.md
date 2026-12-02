@@ -1,6 +1,6 @@
 # Agnoton
 
-Agnoton is an Android-first personal agent for visual explanations, phone and web tasks, and an always-available companion. The Phase 0 app launches an offline Compose shell in two editions.
+Agnoton is an Android-first personal agent for visual explanations, phone and web tasks, and an always-available companion. The Phase 1 app includes a branded orb, local chat, encrypted history, settings and the optional Brain Gateway.
 
 | Edition | Application ID |
 | --- | --- |
@@ -19,11 +19,11 @@ bash scripts/emulator-smoke.sh
 
 The smoke script expects one booted Android emulator or an authorized test phone. The signing flag uses the Android debug key for local installation. Store distribution requires owner-controlled signing.
 
-## Phase 0
+## Project status
 
 [Product brief](AGENTS.md) · [Audit](docs/AUDIT.md) · [Progress](docs/PROGRESS.md) · [Spike reports](docs/spikes/) · [Decision records](docs/decisions/)
 
-The build has two Android modules and a standalone Worker spike.
+The build has two Android modules, a debug scene spike and a Worker for optional cloud chat. [Gateway runbook](gateway/README.md)
 
 ```mermaid
 flowchart LR
@@ -32,4 +32,5 @@ flowchart LR
   Client[Test client] --> Worker[Gateway spike]
   Worker --> Primary[Primary completion provider]
   Worker --> Backup[Backup completion provider]
+  Worker --> Budget[Daily budget Durable Object]
 ```

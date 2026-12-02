@@ -12,7 +12,7 @@ function provider(env, prefix) {
   return { url, key, model, name: prefix.toLowerCase() };
 }
 
-async function readMessages(request) {
+export async function readCompletion(request) {
   const reader = request.body?.getReader();
   if (!reader) return null;
 
@@ -27,11 +27,11 @@ async function readMessages(request) {
       if (bytes > INPUT_BYTES) return null;
       text += decoder.decode(value, { stream: true });
     }
-    const { messages } = JSON.parse(text + decoder.decode());
+    const { messages, model } = JSON.parse(text + decoder.decode());
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 32) return null;
     if (!messages.every(message => ["user", "assistant"].includes(message?.role) &&
       typeof message.content === "string" && message.content.trim())) return null;
-    return messages.map(({ role, content }) => ({ role, content }));
+    return { model, messages: messages.map(({ role, content }) => ({ role, content })) };
   } catch {
     return null;
   } finally {
@@ -133,6 +133,40 @@ function relay({ reader, chunks }, signalController) {
   });
 }
 
+export async function proxyCompletion(messages, env) {
+  let upstreams;
+  try {
+    upstreams = [provider(env, "PRIMARY"), provider(env, "BACKUP")];
+  } catch {
+    return Response.json({ error: "Configure both upstream providers" }, { status: 503 });
+  }
+
+  for (const upstream of upstreams) {
+    const controller = new AbortController();
+    try {
+      const result = await waitForFirstToken(upstream, messages, controller);
+      if (result.reader) {
+        return new Response(relay(result, controller), {
+          headers: {
+            "content-type": "text/event-stream; charset=utf-8",
+            "cache-control": "no-store",
+            "x-agnoton-provider": upstream.name,
+          },
+        });
+      }
+      if (!result.retryable) {
+        controller.abort();
+        break;
+      }
+    } catch {
+      // The client has received no bytes, so the backup can start a fresh completion.
+    }
+    controller.abort();
+  }
+
+  return Response.json({ error: "Completion unavailable" }, { status: 502 });
+}
+
 export default {
   async fetch(request, env) {
     if (new URL(request.url).pathname !== "/v1/chat") return new Response(null, { status: 404 });
@@ -141,38 +175,8 @@ export default {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const messages = await readMessages(request);
-    if (!messages) return Response.json({ error: "Invalid messages" }, { status: 400 });
-    let upstreams;
-    try {
-      upstreams = [provider(env, "PRIMARY"), provider(env, "BACKUP")];
-    } catch {
-      return Response.json({ error: "Configure both upstream providers" }, { status: 503 });
-    }
-
-    for (const upstream of upstreams) {
-      const controller = new AbortController();
-      try {
-        const result = await waitForFirstToken(upstream, messages, controller);
-        if (result.reader) {
-          return new Response(relay(result, controller), {
-            headers: {
-              "content-type": "text/event-stream; charset=utf-8",
-              "cache-control": "no-store",
-              "x-agnoton-provider": upstream.name,
-            },
-          });
-        }
-        if (!result.retryable) {
-          controller.abort();
-          break;
-        }
-      } catch {
-        // The client has received no bytes, so the backup can start a fresh completion.
-      }
-      controller.abort();
-    }
-
-    return Response.json({ error: "Completion unavailable" }, { status: 502 });
+    const completion = await readCompletion(request);
+    if (!completion) return Response.json({ error: "Invalid messages" }, { status: 400 });
+    return proxyCompletion(completion.messages, env);
   },
 };

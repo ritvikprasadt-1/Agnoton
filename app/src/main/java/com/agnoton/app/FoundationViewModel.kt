@@ -1,0 +1,302 @@
+package com.agnoton.app
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.agnoton.app.brain.BrainGateway
+import com.agnoton.app.brain.GatewayException
+import com.agnoton.app.brain.LocalBrain
+import com.agnoton.app.brain.Route
+import com.agnoton.app.brain.STATUS_UNAUTHORIZED
+import com.agnoton.app.brain.StreamChunk
+import com.agnoton.app.brain.pickRoute
+import com.agnoton.app.data.Conversation
+import com.agnoton.app.data.DeviceSession
+import com.agnoton.app.data.FoundationState
+import com.agnoton.app.data.Message
+import com.agnoton.app.data.Preferences
+import com.agnoton.app.data.Role
+import com.agnoton.app.data.foundationStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+data class Reply(
+    val id: String,
+    val text: String = "",
+    val brain: String,
+)
+
+@Suppress("TooManyFunctions")
+class FoundationViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
+    private val store = application.foundationStore
+    private val gateway = BrainGateway()
+    private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    private val noticeValue = MutableStateFlow<String?>(null)
+    val notice = noticeValue.asStateFlow()
+    private val lockedValue = MutableStateFlow(false)
+    val locked = lockedValue.asStateFlow()
+    private val replyValue = MutableStateFlow<Reply?>(null)
+    val reply = replyValue.asStateFlow()
+    private val doctorValue = MutableStateFlow<String?>(null)
+    val doctor = doctorValue.asStateFlow()
+    private var running: Job? = null
+
+    val data =
+        store.data
+            .catch {
+                lockedValue.value = true
+                noticeValue.value = "Agnoton could not read its local storage. Reopen the app to try again."
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun dismissNotice() {
+        noticeValue.value = null
+    }
+
+    fun updatePreferences(change: (Preferences) -> Preferences) {
+        save { state -> state.copy(preferences = change(state.preferences)) }
+    }
+
+    fun saveGateway(input: String) {
+        val url = if (input.isBlank()) "" else gateway.normalize(input)
+        if (url == null) {
+            noticeValue.value = "Enter an HTTPS gateway address with no path, like https://brain.example.com."
+            return
+        }
+        save { state ->
+            state.copy(
+                preferences =
+                    state.preferences.copy(
+                        gatewayUrl = url,
+                        allowCloud =
+                            state.preferences.allowCloud && url == state.preferences.gatewayUrl,
+                    ),
+                session = state.session?.takeIf { it.gateway == url },
+            )
+        }
+    }
+
+    fun newChat() {
+        save { it.copy(activeId = null) }
+    }
+
+    fun openChat(id: String) {
+        save { it.copy(activeId = id) }
+    }
+
+    fun renameChat(
+        id: String,
+        title: String,
+    ) {
+        val name = title.trim().take(TITLE_CHARS)
+        if (name.isNotEmpty()) save { it.changeChat(id) { chat -> chat.copy(title = name) } }
+    }
+
+    fun pinChat(id: String) {
+        save { it.changeChat(id) { chat -> chat.copy(pinned = !chat.pinned) } }
+    }
+
+    fun deleteChat(id: String) {
+        save {
+            it.copy(
+                conversations = it.conversations.filterNot { chat -> chat.id == id },
+                activeId = it.activeId?.takeUnless { current -> current == id },
+            )
+        }
+    }
+
+    fun checkGateway() {
+        if (doctorValue.value == CHECKING) return
+        val url =
+            data.value
+                ?.preferences
+                ?.let(::effectiveGateway)
+                .orEmpty()
+        if (url.isBlank()) {
+            doctorValue.value = "Add the Brain Gateway address in Settings."
+            return
+        }
+        doctorValue.value = CHECKING
+        viewModelScope.launch {
+            doctorValue.value =
+                try {
+                    val config = gateway.check(url)
+                    if (config.available) {
+                        "Connected · " + config.dailyEnergy + " replies per day"
+                    } else {
+                        "Connected · provider setup is pending"
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    "Unable to reach the gateway. Check its address and your connection."
+                }
+        }
+    }
+
+    fun send(input: String) {
+        val prompt = input.trim().take(MAX_PROMPT_CHARS)
+        if (prompt.isEmpty() || running?.isActive == true || data.value == null) return
+        running = viewModelScope.launch { respond(prompt) }
+    }
+
+    fun stop() {
+        running?.cancel()
+    }
+
+    private suspend fun respond(prompt: String) {
+        var progress: Reply? = null
+        var completed = false
+        try {
+            val state = addTurn(prompt)
+            val chat = checkNotNull(state.active)
+            val localAnswer = LocalBrain.answer(prompt)
+            val settings = state.preferences
+            val url = effectiveGateway(settings)
+            val route =
+                pickRoute(settings.mode, settings.allowCloud, url.isNotBlank(), hasNetwork(), localAnswer != null)
+            progress = Reply(chat.id, brain = if (route == Route.Local) "Local" else "Gateway")
+            replyValue.value = progress
+            if (route == Route.Local) {
+                val answer =
+                    localAnswer ?: "Local mode handles time and simple arithmetic. " +
+                        "Enable cloud chat in Settings for other questions."
+                progress = progress.copy(text = answer)
+            } else {
+                callGateway(state, url, chat.messages) { token ->
+                    val current = checkNotNull(progress)
+                    val text = current.text + token.text
+                    if (text.length > MAX_REPLY_CHARS) throw IOException("The reply exceeded the display limit.")
+                    progress = current.copy(text = text, brain = token.brain)
+                    replyValue.value = progress
+                }
+            }
+            completed = true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: FriendlyError) {
+            noticeValue.value = error.message
+        } catch (error: GatewayException) {
+            noticeValue.value = error.message
+        } catch (_: Exception) {
+            noticeValue.value = "Agnoton couldn't finish this reply. Check Doctor and try again."
+        } finally {
+            finishReply(progress, completed)
+        }
+    }
+
+    private suspend fun callGateway(
+        state: FoundationState,
+        url: String,
+        messages: List<Message>,
+        onToken: suspend (StreamChunk) -> Unit,
+    ) {
+        val previous = state.session?.takeIf { it.gateway == url && it.expiresAt > nowSeconds() }
+        val session = previous ?: createSession(url)
+        try {
+            gateway.stream(session, state.preferences.mode, messages).collect(onToken)
+        } catch (error: GatewayException) {
+            if (error.status != STATUS_UNAUTHORIZED || previous == null) throw error
+            gateway.stream(createSession(url), state.preferences.mode, messages).collect(onToken)
+        }
+    }
+
+    private suspend fun createSession(url: String): DeviceSession {
+        val session = gateway.openSession(url)
+        store.updateData {
+            if (effectiveGateway(it.preferences) == url) it.copy(session = session) else it
+        }
+        return session
+    }
+
+    private suspend fun addTurn(prompt: String): FoundationState =
+        store.updateData { state ->
+            val time = System.currentTimeMillis()
+            val current = state.active
+            if (current == null && state.conversations.size >= MAX_CONVERSATIONS) {
+                throw FriendlyError("History is full. Open or delete a chat before starting another.")
+            }
+            val chat = current ?: Conversation(UUID.randomUUID().toString(), prompt.take(TITLE_CHARS), time)
+            if (chat.messages.size > MAX_MESSAGES - 2) {
+                throw FriendlyError("This chat is full. Start a new chat to continue.")
+            }
+            val updated = chat.copy(messages = chat.messages + Message(Role.User, prompt), updatedAt = time)
+            val chats = listOf(updated) + state.conversations.filterNot { it.id == chat.id }
+            state.copy(activeId = chat.id, conversations = chats)
+        }
+
+    private suspend fun finishReply(
+        reply: Reply?,
+        completed: Boolean,
+    ) {
+        withContext(NonCancellable) {
+            try {
+                if (reply != null && reply.text.isNotBlank()) {
+                    store.updateData {
+                        it.changeChat(reply.id) { chat ->
+                            val entry = Message(Role.Assistant, reply.text, reply.brain, interrupted = !completed)
+                            chat.copy(messages = chat.messages + entry, updatedAt = System.currentTimeMillis())
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                noticeValue.value = "The reply could not be saved on this phone."
+            } finally {
+                replyValue.value = null
+            }
+        }
+    }
+
+    private fun save(change: (FoundationState) -> FoundationState) {
+        viewModelScope.launch {
+            try {
+                store.updateData(change)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                noticeValue.value = "Agnoton couldn't save this change. Try again."
+            }
+        }
+    }
+
+    private fun hasNetwork(): Boolean =
+        connectivity
+            .getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+}
+
+internal fun effectiveGateway(settings: Preferences): String = settings.gatewayUrl.ifBlank { BuildConfig.GATEWAY_URL }
+
+private fun nowSeconds(): Long = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())
+
+private fun FoundationState.changeChat(
+    id: String,
+    edit: (Conversation) -> Conversation,
+): FoundationState = copy(conversations = conversations.map { if (it.id == id) edit(it) else it })
+
+private class FriendlyError(
+    message: String,
+) : IOException(message)
+
+internal const val MAX_PROMPT_CHARS = 1500
+internal const val TITLE_CHARS = 64
+private const val MAX_REPLY_CHARS = 2400
+private const val MAX_MESSAGES = 16
+private const val MAX_CONVERSATIONS = 12
+private const val CHECKING = "Checking gateway…"

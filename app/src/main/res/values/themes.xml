@@ -3,4 +3,9 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
     </style>
+    <style name="Theme.Agnoton.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/agnoton_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Agnoton</item>
+    </style>
 </resources>

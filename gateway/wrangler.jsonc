@@ -1,0 +1,12 @@
+{
+  "name": "agnoton-brain",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": false,
+  "durable_objects": {
+    "bindings": [{ "name": "BUDGET", "class_name": "BudgetGate" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["BudgetGate"] }
+  ]
+}
