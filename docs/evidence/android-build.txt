@@ -1,0 +1,33 @@
+2afebf9
+> Task :app:detekt UP-TO-DATE
+> Task :core:design:detekt UP-TO-DATE
+> Task :core:design:check
+> Task :app:lintPlayDebug
+> Task :app:check
+> Task :app:lintPlayRelease
+> Task :app:lintPowerRelease
+> Task :app:assemblePlayRelease
+> Task :app:assemblePowerRelease
+BUILD SUCCESSFUL in 2m 45s
+
+play
+Signature verification passed
+package: name='com.agnoton.app' versionCode='1' versionName='0.0.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='com.agnoton.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+launchable-activity: name='com.agnoton.app.MainActivity'  label='' icon=''
+Debug scene assets excluded from APK
+1172500 app/build/outputs/apk/play/release/app-play-release.apk
+781757d2ac003c11faec12ae897babbf13d1b1f3931f0071708ffdae68d5bb9c  app/build/outputs/apk/play/release/app-play-release.apk
+
+power
+Signature verification passed
+package: name='com.agnoton.app.power' versionCode='1' versionName='0.0.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='com.agnoton.app.power.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+launchable-activity: name='com.agnoton.app.MainActivity'  label='' icon=''
+Debug scene assets excluded from APK
+1172520 app/build/outputs/apk/power/release/app-power-release.apk
+fc84e73ac0a9a7a0dcf66e71a3abc468c731a0689fa782fca8a46dbcc9be68a4  app/build/outputs/apk/power/release/app-power-release.apk

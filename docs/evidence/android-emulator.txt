@@ -1,0 +1,19 @@
+GitHub Actions run 46861722803
+Commit 2afebf94e5b9d5fea0820ace64700e2801ec60f7
+Device sdk_gphone64_x86_64
+Android 16, API 36
+
+Play release
+Streamed install succeeded
+Activity launch status ok
+TotalTime 1361 ms
+Play edition label verified in the UI hierarchy
+
+Power release
+Streamed install succeeded
+Activity launch status ok
+TotalTime 975 ms
+Power edition label verified in the UI hierarchy
+
+Artifact 15595375365 contains the two signed test APKs, screenshots, UI dumps and the smoke logs.
+https://github.com/ritvikprasadt-1/Agnoton/actions/runs/46861722803

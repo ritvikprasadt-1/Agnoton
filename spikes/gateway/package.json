@@ -1,0 +1,12 @@
+{
+  "name": "agnoton-phase0-gateway",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  }
+}

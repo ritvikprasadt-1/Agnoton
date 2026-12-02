@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  font: 16px system-ui, sans-serif;
+  background: #060907;
+  color: #ecf6ee;
+}
+main { max-width: 38rem; margin: auto; padding: 1rem; }
+h1 { font-size: 1.5rem; }
+nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+button {
+  min-height: 48px;
+  min-width: 48px;
+  padding-inline: .8rem;
+  border: 1px solid #6b8a75;
+  border-radius: .45rem;
+  background: #17221a;
+  color: inherit;
+  font: inherit;
+}
+button[aria-pressed="true"] { background: #9cfab3; color: #08110c; }
+svg {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 1rem;
+  border: 1px solid #46604e;
+  border-radius: .6rem;
+  background: #101712;
+}
+svg text { font-size: 14px; }

@@ -1,0 +1,19 @@
+✔ streams the primary response and sends only the configured model and messages (77.054349ms)
+✔ fails over before sending a token when primary mode is rate-limit (46.561872ms)
+✔ fails over before sending a token when primary mode is unavailable (42.970353ms)
+✔ fails over before sending a token when primary mode is no-token (41.962493ms)
+First backup token after primary stall in 2011 ms
+✔ metadata alone does not prevent the first-token deadline from firing (2042.484127ms)
+✔ does not retry an invalid upstream request (10.851021ms)
+✔ rejects upstream redirects without following them (3.060633ms)
+✔ does not mix providers when streaming is interrupted after the first token (33.486344ms)
+✔ returns a bounded error when neither upstream can complete (6.854163ms)
+✔ rejects invalid credentials, roles and oversized bodies without an upstream call (1.667014ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2556.290585

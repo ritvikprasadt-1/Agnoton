@@ -1,0 +1,2 @@
+Worker runtime primary PASS · 142 ms to first token
+Worker runtime backup PASS · 10 ms to first token
