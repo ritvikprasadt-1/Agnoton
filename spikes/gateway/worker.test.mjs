@@ -19,7 +19,8 @@ function startFixture(name) {
   const server = createServer(async (req, res) => {
     const parts = [];
     for await (const part of req) parts.push(part);
-    lastMessage = JSON.parse(Buffer.concat(parts).toString("utf8"));
+    const body = Buffer.concat(parts).toString("utf8");
+    lastMessage = body ? JSON.parse(body) : null;
     if (req.headers.authorization !== "Bearer fixture-" + name) {
       res.writeHead(401).end();
       return;
@@ -28,6 +29,10 @@ function startFixture(name) {
     if (name === "primary") primaryCalls++;
     else backupCalls++;
     const mode = name === "primary" ? primaryMode : "normal";
+    if (mode === "redirect" && req.url !== "/redirected") {
+      res.writeHead(302, { location: "/redirected" }).end();
+      return;
+    }
     if (mode === "rate-limit" || mode === "invalid" || mode === "unavailable") {
       const status = { "rate-limit": 429, invalid: 400, unavailable: 503 }[mode];
       res.writeHead(status, status === 429 ? { "Retry-After": "30" } : {}).end();
@@ -130,6 +135,14 @@ test("does not retry an invalid upstream request", async () => {
   primaryMode = "invalid";
   const response = await worker.fetch(request(), environment());
   assert.equal(response.status, 502);
+  assert.equal(backupCalls, 0);
+});
+
+test("rejects upstream redirects without following them", async () => {
+  primaryMode = "redirect";
+  const response = await worker.fetch(request(), environment());
+  assert.equal(response.status, 502);
+  assert.equal(primaryCalls, 1);
   assert.equal(backupCalls, 0);
 });
 

@@ -1,8 +1,8 @@
 # S7 · Worker stream failover
 
-**Local fixture gate passed.** Nine Node tests used two loopback HTTP completion endpoints with real SSE bodies. Primary-to-backup time in the metadata-only stall test was 2,009 ms. Tests cover 429, 503, empty streams, non-retryable request errors, a midstream disconnect, both upstreams failing, input limits and test authentication.
+**Local fixture gate passed.** Ten Node tests used two loopback HTTP completion endpoints with real SSE bodies. Primary-to-backup time in the metadata-only stall test was 2,011 ms. Tests cover 429, 503, empty streams, non-retryable request errors, a midstream disconnect, both upstreams failing, upstream redirects, input limits and test authentication.
 
-Wrangler 4.170.0 built the Worker in dry-run mode with a 6.19 KiB bundle and 2.22 KiB gzip size.
+Wrangler 4.170.0 built the Worker in dry-run mode. The local Worker runtime returned the primary token in 142 ms and the backup token in 10 ms when the primary fixture returned 503. [Node test output](../evidence/gateway-node.txt) · [Worker runtime output](../evidence/gateway-worker.txt)
 
 **Live provider gate blocked.** No provider secret bindings were available. The spike is a standalone Worker and uses no APK credentials.
 

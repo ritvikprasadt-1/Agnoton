@@ -11,7 +11,7 @@ Phase 0 is in progress. The owner confirmed Agnoton starts from a greenfield che
 | Release install | Pending emulator or device verification |
 | Device spikes S1–S5 | Physical test access pending |
 | S6 offline scene spike | Three hand-written fixtures and debug WebView harness. Device frame timing and export pending. |
-| S7 gateway spike | Node tests passed against two local HTTP fixtures. Live providers pending. |
+| S7 gateway spike | Ten Node tests passed. Wrangler also streamed through the primary and backup fixtures. Live providers pending. |
 
 ## Owner inputs for Phase 0 exit
 

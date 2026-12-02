@@ -56,7 +56,7 @@ function hasContent(event) {
 async function openProvider(upstream, messages, signal) {
   const response = await fetch(upstream.url, {
     method: "POST",
-    redirect: "error",
+    redirect: "manual",
     headers: {
       authorization: "Bearer " + upstream.key,
       "content-type": "application/json",
