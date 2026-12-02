@@ -1,0 +1,3 @@
+# 0003 Choose the provider before streaming to the client
+
+The spike gives each upstream two seconds to supply its first content token. Headers and metadata can arrive during that budget. Before the first content token, a retryable rejection, unavailable model stream or timeout can trigger the backup. After streaming begins, the selected stream stays attached to the response and errors carry through to the caller. Provider keys are Worker bindings and the temporary spike endpoint requires a separate test token. [Cloudflare Streams API](https://developers.cloudflare.com/workers/runtime-apis/streams/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)

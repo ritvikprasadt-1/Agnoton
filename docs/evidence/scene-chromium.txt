@@ -1,0 +1,4 @@
+Orbit: 60.0 fps · p95 16.7 ms · 240 samples
+Timeline: 60.0 fps · p95 16.7 ms · 240 samples
+Graph: 60.0 fps · p95 16.8 ms · 240 samples
+Three fixtures rendered and animated without a JS error

@@ -1,0 +1,6 @@
+{
+  "name": "agnoton-phase0-gateway",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": false
+}

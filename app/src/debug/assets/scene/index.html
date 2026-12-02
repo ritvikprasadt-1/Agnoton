@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Scene rendering test</title>
+<link rel="stylesheet" href="scene.css">
+<script defer src="fixtures.js"></script>
+<script defer src="scene.js"></script>
+<main>
+  <h1>Scene rendering test</h1>
+  <nav aria-label="Scenes">
+    <button type="button" data-scene="orbit">Orbit</button>
+    <button type="button" data-scene="timeline">Timeline</button>
+    <button type="button" data-scene="graph">Graph</button>
+  </nav>
+  <svg viewBox="0 0 320 200" role="img" aria-label="Orbit"></svg>
+  <p id="measurement" role="status">Measuring frame time</p>
+</main>
