@@ -6,13 +6,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+private const val ACCENT_ARGB = 0xFF9CFAB3
+private const val ON_DARK_ARGB = 0xFFF0F4F1
+
 private val PhaseZeroColors =
     darkColorScheme(
-        primary = Color(0xFF9CFAB3),
+        primary = Color(ACCENT_ARGB),
         background = Color.Black,
         surface = Color.Black,
-        onBackground = Color(0xFFF0F4F1),
-        onSurface = Color(0xFFF0F4F1),
+        onBackground = Color(ON_DARK_ARGB),
+        onSurface = Color(ON_DARK_ARGB),
     )
 
 object AgnotonSpacing {
