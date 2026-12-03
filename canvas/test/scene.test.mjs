@@ -34,7 +34,7 @@ for (const item of library) {
       assert.ok(scene.nodes.size > 0);
       assert.equal(scene.sources[0].url, item.source.url);
       assert.equal(scene.narration.length, 1);
-      assert.equal(frame(scene, 425).values.get("subject").opacity, 0.675);
+      assert.equal(frame(scene, 425).values.get("subject").opacity, 0.86);
       assert.equal(frame(scene, scene.durationMs).narration, undefined);
     }
   });

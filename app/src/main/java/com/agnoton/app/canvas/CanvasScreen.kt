@@ -3,7 +3,6 @@ package com.agnoton.app.canvas
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import android.webkit.WebView
@@ -34,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agnoton.app.BuildConfig
 import com.agnoton.app.data.FoundationState
@@ -223,7 +223,7 @@ private class SceneDispatch(
     }
 
     fun openSource(input: String) {
-        val uri = Uri.parse(input.take(SOURCE_URL_LIMIT))
+        val uri = input.take(SOURCE_URL_LIMIT).toUri()
         if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) return
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri))

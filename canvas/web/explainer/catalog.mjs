@@ -8,7 +8,7 @@ const three = (a, b, c) => diagram([a, b, c], [[0, 1], [1, 2]]);
 
 export const library = [
   entry("orbit", "How satellites stay in orbit", "How do satellites stay in orbit?", "Orbit", [
-    ["Gravity bends the path", "Earth pulls a satellite toward its centre. The satellite keeps moving sideways as gravity turns its path.", "orbit"],
+    ["Gravity bends the path", "Earth pulls a satellite toward its centre. The satellite keeps moving sideways as gravity turns its path.", "orbit", { labels: ["Earth", "Orbit"] }],
     ["Falling around Earth", "With enough sideways speed, the surface curves away beneath the falling satellite. In a circular orbit its distance from Earth stays constant.", "ray"],
     ["Speed changes the orbit", "A change in speed usually changes the shape of the orbit. Launches need altitude and sideways speed.", "timeline", { labels: ["Launch", "Climb", "Orbit"] }],
   ]),
@@ -114,12 +114,12 @@ function line(operation) { return JSON.stringify(operation); }
 export function exampleLines(example) {
   const lines = example.chapters.flatMap(([title, note, kind, data, label], index) => {
     const visual = { kind, ...(data ? { data } : {}), ...(label ? { label } : {}) };
-    const x = kind === "orbit" || kind === "atom" || kind === "globe" ? 302 : 146;
-    const w = x === 302 ? 356 : 668;
+    const x = 146;
+    const w = 668;
     return [
       line({ v: 1, op: "scene", id: "chapter-" + (index + 1), title, sources: [example.source], durationMs: 11000 }),
       line({ op: "add", id: "subject", x, y: 64, w, h: 382, color: "#86F5B4", ...visual }),
-      line({ op: "animate", id: "subject", property: "opacity", from: 0.35, to: 1, at: 0, durationMs: 850 }),
+      line({ op: "animate", id: "subject", property: "opacity", from: 0.72, to: 1, at: 0, durationMs: 850 }),
       line({ op: "narrate", text: note, at: 0, durationMs: 11000, highlight: "subject" }),
     ];
   });

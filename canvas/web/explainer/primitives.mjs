@@ -73,18 +73,34 @@ function sampledCurve(w, h, amplitude, count) {
     .join(" L ");
 }
 
-function orbit(group, w, h, ink, atom = false) {
+function orbit(group, w, h, ink, atom = false, names = []) {
   const x = w / 2, y = h / 2, r = Math.min(x, y) * .81;
-  for (const factor of [.7, .88, 1.03]) {
-    group.append(circle(x, y, r * factor, "none", { stroke: COLOR.grid, "stroke-width": 3 }));
+  for (const factor of [.73, 1, 1.1]) {
+    const main = factor === 1;
+    group.append(circle(x, y, r * factor, "none", {
+      stroke: main ? ink : COLOR.grid,
+      "stroke-width": main ? 3 : 2,
+      "stroke-dasharray": main ? "8 12" : "none",
+      opacity: main ? .56 : .9,
+    }));
   }
   if (atom) {
     for (const angle of [0, 60, 120]) group.append(el("ellipse", {
       cx: x, cy: y, rx: r, ry: r * .39, fill: "none", stroke: ink, "stroke-width": 3, transform: "rotate(" + angle + " " + x + " " + y + ")",
     }));
   }
-  group.append(circle(x, y, r * .27, COLOR.panel, { stroke: ink, "stroke-width": 5 }),
-    circle(x + r * .73, y - r * .61, r * .065, COLOR.gold, { "data-orbiter": x + " " + y }));
+  group.append(circle(x, y, r * .36, "#205339", { stroke: ink, "stroke-width": 4 }),
+    circle(x, y, r * .27, "none", { stroke: ink, "stroke-width": 2, opacity: .4 }));
+  const position = el("g", { "data-orbiter": x + " " + y });
+  const sx = x + r * .73, sy = y - r * Math.sqrt(1 - .73 * .73);
+  position.append(circle(sx, sy, r * .14, COLOR.gold, { opacity: .17 }),
+    circle(sx, sy, r * .07, COLOR.gold));
+  group.append(position);
+  if (names[0]) group.append(label(names[0], x, y, Math.max(9, w * .037)));
+  if (names[1]) {
+    group.append(path("M" + (x + r * .96) + " " + y + " h" + r * .5, COLOR.muted, { "stroke-width": 2 }),
+      label(names[1], x + r * 1.57, y, Math.max(9, w * .04), { "text-anchor": "start" }));
+  }
 }
 
 function pictogram(group, kind, w, h, ink) {
@@ -278,7 +294,7 @@ export function paint(group, node, sketch = false) {
     else group.append(path("M " + sampledCurve(w, h, h * .22, kind === "wave" ? 2 : 8), ink));
     if (text) group.append(label(text, w / 2, h * .85, Math.min(25, h / 3)));
   } else if (["orbit", "atom"].includes(kind)) {
-    orbit(group, w, h, ink, kind === "atom");
+    orbit(group, w, h, ink, kind === "atom", data.labels);
   } else if (["timeline", "grid"].includes(kind)) {
     cards(group, w, h, data.labels ?? ["One", "Two", "Three"], ink, kind);
   } else if (kind === "pie") {
