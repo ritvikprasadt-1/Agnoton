@@ -64,7 +64,7 @@ function addNode(node) {
   group.setAttribute("aria-label", description);
   if (!old) content.append(group);
   const work = paint(group, node, sketch);
-  const item = { model: node, group, last: "", work };
+  const item = { model: node, group, orbiter: group.querySelector("[data-orbiter]") };
   plotted.set(node.id, item);
   pending.push(work);
 }
@@ -73,16 +73,16 @@ function appliedFrame(time) {
   const current = scene();
   if (!current) return null;
   const position = frame(current, reduceMotion ? current.durationMs : time);
-  for (const { model, group } of plotted.values()) {
+  const focusedId = ticking ? frameSpeech(time)?.highlight : undefined;
+  for (const { model, group, orbiter } of plotted.values()) {
     const values = position.values.get(model.id) || {};
     const x = values.x ?? model.x, y = values.y ?? model.y, angle = values.rotation ?? model.rotation ?? 0;
     const opacity = values.opacity ?? model.opacity ?? 1;
     const transform = "translate(" + x + " " + y + ") rotate(" + angle + " " + model.w / 2 + " " + model.h / 2 + ")";
     if (group.getAttribute("transform") !== transform) group.setAttribute("transform", transform);
     if (group.getAttribute("opacity") !== String(opacity)) group.setAttribute("opacity", opacity);
-    const orbiter = group.querySelector("[data-orbiter]");
     if (orbiter && !reduceMotion) orbiter.setAttribute("transform", "rotate(" + (time / 80) + " " + orbiter.dataset.orbiter + ")");
-    const highlighted = frameSpeech(time)?.highlight === model.id && ticking;
+    const highlighted = focusedId === model.id;
     if (group.dataset.highlight !== String(highlighted)) group.dataset.highlight = highlighted;
   }
   if (position.camera && position.camera !== activeCamera) {

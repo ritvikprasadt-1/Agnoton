@@ -25,6 +25,8 @@ const data = object({
   labels: array(str(60), 12, 1),
   edges: array(array({ type: "integer", minimum: 0, maximum: 11 }, 2, 2), 24, 1),
   formula: str(180),
+  expression: str(180),
+  linear: array(number, 2, 2),
   domain: array(number, 2, 2),
 }, []);
 const source = object({
@@ -96,6 +98,10 @@ function parseLine(line) {
 function validateElement(node) {
   const { kind, data: fields = {} } = node;
   if ((kind === "math" || kind === "plot") && !fields.formula) reject("formula required");
+  if (fields.expression || fields.linear) {
+    if (kind !== "math" || (fields.expression && fields.linear)) reject("invalid computation");
+    if (fields.linear?.[0] === 0) reject("linear coefficient must be nonzero");
+  }
   if (fields.domain && fields.domain[1] <= fields.domain[0]) reject("invalid plot domain");
   if (kind === "flowchart") {
     if (!fields.labels || !fields.edges || fields.edges.some(edge => edge.some(i => i >= fields.labels.length))) {

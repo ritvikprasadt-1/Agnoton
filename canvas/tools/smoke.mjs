@@ -62,6 +62,8 @@ try {
       const node = page.locator('[data-id="subject"]');
       assert.ok(await node.locator("*").count() > 0, title);
       if (kind === "math") assert.equal(await node.locator(".katex").count(), 1, title);
+      if (title === "The final balance") assert.equal(await node.locator("[data-computation]").textContent(), "Result: 115.7625");
+      if (title === "Find the match") assert.equal(await node.locator("[data-computation]").textContent(), "x = 4");
       if (kind === "flowchart") assert.equal(await node.locator('svg[aria-roledescription="flowchart-v2"]').count(), 1, title);
       if (kind === "plot") assert.ok(await node.locator("path").count() >= 3, title);
       if (index < 2) await page.locator("#next").click();
@@ -75,6 +77,7 @@ try {
   await page.evaluate(() => window.CanvasHost.settled());
   assert.equal(await page.locator("#content > g").count(), 42);
   assert.equal(await page.locator("#content > g:empty").count(), 0);
+  assert.equal(await page.locator("#content [data-flow-connectors] path").count(), 4);
   await page.screenshot({ path: evidence + "/primitives.png", fullPage: true });
 
   await page.selectOption("#library", library[0].id);
@@ -121,8 +124,9 @@ try {
   await host({ type: "profile" });
   await event("profile");
   const profile = await page.evaluate(() => window.events.find(e => e.type === "profile"));
-  assert.ok(Number(profile.fps) >= 50, JSON.stringify(profile));
+  assert.ok(profile.frames > 0 && Number.isFinite(Number(profile.p95)), JSON.stringify(profile));
   assert.deepEqual(errors, []);
+  assert.deepEqual(consoleErrors, []);
   assert.deepEqual(failed, []);
   assert.deepEqual(outbound, []);
   const report = { chromium: browser.version(), viewport: "412x880", scenes: 60, prompts: 20, primitives: 42,

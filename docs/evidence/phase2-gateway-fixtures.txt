@@ -1,0 +1,3 @@
+Workerd bound BudgetGate and SceneCache.
+Two signed scene requests streamed and validated through the backup HTTP provider.
+The SQLite Durable Object rejected the third request at the 14-micro spend cap.

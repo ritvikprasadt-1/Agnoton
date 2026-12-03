@@ -20,3 +20,9 @@ adb shell am start -W -n com.agnoton.app/com.agnoton.app.SceneSpikeActivity
 The debug harness currently renders scenes and measures frames. It has no capture or encoder path.
 
 The documented Android MediaMuxer output formats support an MP4 container. The GIF path needs a separate encoder. [Android MediaMuxer output formats](https://developer.android.com/reference/android/media/MediaMuxer.OutputFormat)
+
+## Phase 2 follow-up
+
+The production Canvas has SVG, PNG and PDF export, a GIF encoder and an Android MediaCodec MP4 path. Its desktop Chromium test confirms export preparation and records a 60 fps profile. The test fixture is the first bundled orbit scene at a 412 × 880 viewport. [Phase 2 browser profile](../evidence/phase2-chromium-profile.json)
+
+On the OPPO CPH2495, install the Phase 2 Play preview, disable Wi-Fi and mobile data, and open **Canvas**. Pick **How satellites stay in orbit** and step through all three scenes. In **Canvas tools**, select each export format, choose an installed app in the share sheet and reopen the resulting file, including playback of GIF and MP4. Repeat with TalkBack and report any controls that cannot be reached. Device profile and hardware codec output remain separate physical checks.

@@ -11,6 +11,8 @@ Place objects inside the 960 x 540 board. Valid kinds are ${PRIMITIVES.join(", "
 An add may have "data":{"values":[1,2],"labels":["A","B"],"edges":[[0,1]],"formula":"x^2","domain":[-4,4]}.
 Use only fields relevant to the primitive. Plot and math require formula; flowchart requires labels
 and zero-indexed edges. Use a plain mathematical function of x for plots and LaTeX for math.
+For computed results give a math node data.expression such as "100*1.05^3", or data.linear as
+[a,b] for a*x+b=0 with nonzero a. Omit the computed result from the LaTeX formula.
 Use {"op":"animate","id":"shape","property":"opacity","from":0,"to":1,"at":0,"durationMs":800}
 or animate x, y, or rotation. Use non-overlapping narration inside scene bounds:
 {"op":"narrate","text":"Clear, concise spoken explanation.","at":0,"durationMs":10000,"highlight":"shape"}.

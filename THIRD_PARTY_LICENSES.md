@@ -8,7 +8,7 @@ Gradle, the Android SDK, ktlint, detekt, Wrangler and Node are build and test to
 
 Phase 1 adds AndroidX Navigation, Lifecycle, DataStore and SplashScreen (Apache-2.0), the Kotlin serialization runtime ([Apache-2.0](https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt)), and OkHttp and Okio ([Apache-2.0](https://github.com/square/okhttp/blob/master/LICENSE.txt)). JUnit is used only in local tests. The orb artwork uses original Compose drawing code.
 
-Phase 2 uses AndroidX WebKit (Apache-2.0) for the app's local asset origin. The renderer bundles KaTeX, Mermaid, Rough.js and gifenc under MIT, and Math.js under Apache-2.0. The KaTeX package supplies its distributed math fonts. The generated renderer keeps dependency notices as companion files. Ajv, esbuild and Playwright are used in builds or tests.
+Phase 2 uses AndroidX WebKit (Apache-2.0) for the app's local asset origin. The renderer bundles KaTeX, Rough.js and gifenc under MIT, and Math.js under Apache-2.0. Mermaid is a development tool that generates the built-in SVG graphics. The APK ships those graphics and their notices. The KaTeX package supplies its distributed math fonts. The asset build inspects the actual bundle dependencies for MIT, Apache-2.0 and BSD licences and writes their notices into the APK. Ajv, esbuild and Playwright are used in builds or tests.
 
 - [KaTeX](https://github.com/KaTeX/KaTeX/blob/main/LICENSE)
 - [Mermaid](https://github.com/mermaid-js/mermaid/blob/develop/LICENSE)

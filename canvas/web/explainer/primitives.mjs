@@ -1,4 +1,4 @@
-import { arithmetic, diagrams, math, strokes } from "./vendor.mjs";
+import { arithmetic, math, strokes } from "./vendor.mjs";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
 export const COLOR = { accent: "#86f5b4", text: "#e9f8ef", muted: "#a1b9a9", panel: "#0b1914", grid: "#213d30", gold: "#f3c778" };
@@ -185,8 +185,8 @@ function pie(group, w, h, values, names, ink) {
 }
 
 const approvedFunctions = new Set(["sin","cos","tan","sqrt","abs","exp","log"]);
-export async function sampleFunction(formula, domain, count = 81) {
-  if (!/^[0-9xpiea-z+*/^(). \t-]+$/.test(formula) || formula.length > 180) throw new Error("Unsupported plot expression");
+async function compileExpression(formula, allowVariable) {
+  if (!/^[0-9a-z+*/^(). \t-]+$/.test(formula) || formula.length > 180) throw new Error("Unsupported expression");
   const { parse } = await arithmetic();
   const ast = parse(formula);
   let nodes = 0;
@@ -194,13 +194,17 @@ export async function sampleFunction(formula, domain, count = 81) {
     nodes++;
     if (nodes > 65) throw new Error("Plot expression too large");
     if (node.isConstantNode && typeof node.value === "number" && Number.isFinite(node.value)) return;
-    if (node.isSymbolNode && (["x", "pi", "e"].includes(node.name) || (property === "fn" && parent?.isFunctionNode))) return;
+    if (node.isSymbolNode && (["pi", "e"].includes(node.name) || (allowVariable && node.name === "x") || (property === "fn" && parent?.isFunctionNode))) return;
     if (node.isOperatorNode && ["+", "-", "*", "/", "^"].includes(node.op)) return;
     if (node.isParenthesisNode) return;
     if (node.isFunctionNode && approvedFunctions.has(node.name) && node.args.length === 1) return;
     throw new Error("Unsupported plot operation");
   });
-  const code = ast.compile();
+  return ast.compile();
+}
+
+export async function sampleFunction(formula, domain, count = 81) {
+  const code = await compileExpression(formula, true);
   return Array.from({ length: count }, (_, i) => {
     const x = domain[0] + (domain[1] - domain[0]) * i / Math.max(1, count - 1);
     const y = code.evaluate({ x });
@@ -208,8 +212,75 @@ export async function sampleFunction(formula, domain, count = 81) {
   });
 }
 
-let diagramSequence = 0;
-let diagramQueue = Promise.resolve();
+async function computedMath(group, node, ink) {
+  const { expression, linear } = node.data;
+  if (!expression && !linear) return;
+  try {
+    const statement = expression ?? "-(" + linear[1] + ")/(" + linear[0] + ")";
+    const value = (await compileExpression(statement, false)).evaluate();
+    if (!Number.isFinite(value)) throw new Error("Undefined result");
+    const formatted = Number(value.toPrecision(10)).toString();
+    group.append(label((linear ? "x = " : "Result: ") + formatted, node.w / 2, node.h * .86,
+      Math.min(31, node.h * .1), { fill: ink, "data-computation": "" }));
+  } catch {
+    group.append(label("Calculation unavailable", node.w / 2, node.h * .86, 22, { fill: COLOR.muted }));
+  }
+}
+
+function flowDiagram(group, node, ink) {
+  const { labels, edges } = node.data;
+  const cols = Math.min(4, labels.length);
+  const rows = Math.ceil(labels.length / cols);
+  const cellW = node.w / cols;
+  const cellH = node.h / rows;
+  const tileW = cellW * .69;
+  const tileH = Math.min(cellH * .52, tileW * .40);
+  const centers = labels.map((_, i) => ({
+    x: (i % cols + .5) * cellW, y: (Math.floor(i / cols) + .5) * cellH,
+  }));
+  const connectors = el("g", { "data-flow-connectors": "" });
+  for (const [from, to] of edges) {
+    const a = centers[from], b = centers[to];
+    if (from === to) {
+      const x = a.x, y = a.y - tileH * .5;
+      connectors.append(path("M" + (x - 8) + " " + y + " c-20 -22 36 -22 16 0", ink));
+      continue;
+    }
+    const horizontal = a.y === b.y;
+    const dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+    const begin = horizontal ? { x: a.x + dx * tileW / 2, y: a.y } : { x: a.x, y: a.y + dy * tileH / 2 };
+    const end = horizontal ? { x: b.x - dx * tileW / 2, y: b.y } : { x: b.x, y: b.y - dy * tileH / 2 };
+    const middle = (begin.y + end.y) / 2;
+    const span = horizontal ? " H" + end.x : " V" + middle + " H" + end.x + " V" + end.y;
+    const cap = Math.min(10, tileH * .21);
+    const head = horizontal
+      ? [[end.x - dx * cap, end.y - cap / 2], [end.x, end.y], [end.x - dx * cap, end.y + cap / 2]]
+      : [[end.x - cap / 2, end.y - dy * cap], [end.x, end.y], [end.x + cap / 2, end.y - dy * cap]];
+    connectors.append(path("M" + begin.x + " " + begin.y + span, ink, { "stroke-width": 2 }),
+      poly(head, ink, { fill: ink, "stroke-width": 1 }));
+  }
+  group.append(connectors);
+  labels.forEach((value, i) => {
+    const tile = el("g", { transform: "translate(" + (centers[i].x - tileW / 2) + " " + (centers[i].y - tileH / 2) + ")" });
+    tile.append(rect(tileW, tileH, ink, Math.min(10, tileH / 4)));
+    const font = Math.max(5, Math.min(28, (tileW - 5) / Math.max(5, value.length * .6), tileH * .43));
+    tile.append(label(value, tileW / 2, tileH / 2, font));
+    group.append(tile);
+  });
+}
+
+async function addFlow(group, node, ink) {
+  const { default: assets } = await import("./mermaid-diagrams.mjs");
+  const source = assets[JSON.stringify([node.data.labels, node.data.edges])];
+  if (!source) {
+    flowDiagram(group, node, ink);
+    return;
+  }
+  const image = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
+  image.setAttribute("width", node.w);
+  image.setAttribute("height", node.h);
+  group.append(document.importNode(image, true));
+}
 
 function addRich(group, node, ink) {
   if (node.kind === "math") {
@@ -221,9 +292,10 @@ function addRich(group, node, ink) {
     const fallback = label(node.data.formula, node.w / 2, node.h / 2, Math.min(29, node.w / 20), { "data-math-fallback": "" });
     fallback.setAttribute("visibility", "hidden");
     group.append(fallback);
-    return math().then(katex => {
+    const typeset = math().then(katex => {
       katex.render(node.data.formula, layout, { trust: false, throwOnError: true, strict: "error", maxExpand: 120, maxSize: 10 });
     }).catch(() => { foreign.remove(); fallback.removeAttribute("visibility"); });
+    return Promise.all([typeset, computedMath(group, node, ink)]);
   }
   if (node.kind === "plot") {
     return sampleFunction(node.data.formula, node.data.domain || [-5, 5]).then(values => {
@@ -241,37 +313,7 @@ function addRich(group, node, ink) {
       group.append(path(curve, ink), label(node.data.formula, node.w / 2, node.h - 12, 20, { fill: COLOR.muted }));
     }).catch(() => writeLines(group, "Plot expression unavailable", node.w, node.h));
   }
-  if (node.kind === "flowchart") {
-    const sequence = ++diagramSequence;
-    const draw = async () => {
-      const mermaid = await diagrams();
-      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, maxTextSize: 4000,
-        maxEdges: 30, theme: "dark", themeVariables: {
-          primaryColor: "#10261b", primaryTextColor: COLOR.text, primaryBorderColor: ink,
-          lineColor: ink, fontSize: "25px", fontFamily: "sans-serif", background: COLOR.panel,
-        } });
-      const names = node.data.labels.map(entry => entry.replace(/[^\p{L}\p{N} ,.()+\-/%]/gu, " ").trim() || "Step");
-      const program = ["flowchart LR", ...names.map((entry, i) => "n" + i + "[\"" + entry + "\"]"),
-        ...node.data.edges.map(([a,b]) => "n" + a + " --> n" + b)].join("\n");
-      const { svg } = await mermaid.render("agnoton-flow-" + sequence, program);
-      const diagram = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
-      diagram.querySelectorAll("script,foreignObject,a,image").forEach(element => element.remove());
-      for (const element of diagram.querySelectorAll("*")) {
-        for (const attribute of Array.from(element.attributes)) {
-          if (attribute.name.startsWith("on") || (attribute.name.endsWith("href") && !attribute.value.startsWith("#"))) {
-            element.removeAttribute(attribute.name);
-          }
-        }
-      }
-      diagram.removeAttribute("style");
-      diagram.setAttribute("width", node.w);
-      diagram.setAttribute("height", node.h);
-      group.append(document.importNode(diagram, true));
-    };
-    const job = diagramQueue.then(draw);
-    diagramQueue = job.catch(() => {});
-    return job.catch(() => cards(group, node.w, node.h, node.data.labels, ink, "timeline"));
-  }
+  if (node.kind === "flowchart") return addFlow(group, node, ink);
   return Promise.resolve();
 }
 

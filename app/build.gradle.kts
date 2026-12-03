@@ -113,6 +113,7 @@ val bundleCanvasAssets by tasks.registering(Exec::class) {
     inputs.dir(canvasRoot.dir("tools"))
     inputs.file(canvasRoot.file("package-lock.json"))
     outputs.dir(output)
+    doFirst { delete(output) }
 }
 
 tasks.named("preBuild") {

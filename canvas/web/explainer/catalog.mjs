@@ -70,7 +70,7 @@ export const library = [
   entry("interest", "Compound interest", "Show how 100 grows at 5 percent for three years.", "Compound_interest", [
     ["Start with a balance", "In this example the starting balance is one hundred and the interest is five percent per year.", "badge", null, "Starting balance 100"],
     ["Interest earns interest", "Each year the new balance is one point zero five times the previous balance, assuming annual compounding.", "line-chart", { values: [100, 105, 110.25, 115.7625] }],
-    ["The final balance", "One hundred times one point zero five cubed equals one hundred fifteen point seven six two five, or one hundred fifteen point seven six rounded to cents.", "math", { formula: "100(1.05)^3=115.7625" }],
+    ["The final balance", "One hundred times one point zero five cubed equals one hundred fifteen point seven six two five, or one hundred fifteen point seven six rounded to cents.", "math", { formula: "100(1.05)^3", expression: "100*(1.05)^3" }],
   ]),
   entry("inflation", "An inflation example", "How is inflation calculated?", "Inflation", [
     ["Compare a basket", "A price index tracks a weighted basket. An inflation rate compares the index between two dates.", "bars", { labels: ["Earlier", "Later"], values: [100, 105] }],
@@ -80,7 +80,7 @@ export const library = [
   entry("market", "Supply and demand", "What happens where supply meets demand?", "Supply_and_demand", [
     ["Demand in a simple model", "A demand curve often slopes down, holding other factors fixed. Higher prices usually reduce quantity demanded.", "plot", { formula: "8-x", domain: [0, 8] }],
     ["Supply in a simple model", "A supply curve often slopes up. As the price rises, producers usually offer more under the model's assumptions.", "plot", { formula: "x", domain: [0, 8] }],
-    ["Find the match", "The example curves meet at quantity four and price four. Real markets can depart from the simple model.", "math", { formula: "8-q=q\\quad\\Rightarrow\\quad q=4,\\ p=4" }],
+    ["Find the match", "The example curves meet at quantity four and price four. Real markets can depart from the simple model.", "math", { formula: "8-x=x", linear: [-2, 8] }],
   ]),
   entry("search", "Binary search", "How does binary search work?", "Binary_search", [
     ["Start sorted", "Binary search needs an ordered list. Check a middle element to decide which part still might contain the target.", "grid", { labels: ["2", "4", "6", "8", "10", "12"] }],
