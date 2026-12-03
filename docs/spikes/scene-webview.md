@@ -27,4 +27,4 @@ The production Canvas has SVG, PNG and PDF export, a GIF encoder and an Android 
 
 On the OPPO CPH2495, install the Phase 2 Play preview, disable Wi-Fi and mobile data, and open **Canvas**. Pick **How satellites stay in orbit** and step through all three scenes. In **Canvas tools**, select each export format, choose an installed app in the share sheet and reopen the resulting file, including playback of GIF and MP4. Repeat with TalkBack and report any controls that cannot be reached. Device profile and hardware codec output remain separate physical checks.
 
-The Phase 2 Android 16 emulator measured 60.0 fps on the orbit scene, shared the five export formats and decoded all 24 captured GIF frames. The MP4 artifact was captured before finalization and needs a complete-file decode. [Android evidence](../evidence/phase2-android.txt)
+The Phase 2 Android 16 emulator measured 60.0 fps on the orbit scene and shared all five export formats. FFmpeg decoded all 24 frames from both the GIF and H.264 MP4. The OPPO codec and frame-timing checks remain open. [Android evidence](../evidence/phase2-android.txt)

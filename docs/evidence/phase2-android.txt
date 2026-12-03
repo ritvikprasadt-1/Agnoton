@@ -1,8 +1,8 @@
-Android 16 x86_64 emulator · GitHub Actions run 47099226941
+Android 16 x86_64 emulator · GitHub Actions run 47101340940
 
 --------- beginning of main
-12-03 11:56:40.797  5506  5506 I AgnotonCanvas: Bundled scene ready in 561 ms
-12-03 11:56:47.140  5506  5506 I AgnotonCanvas: Frame profile {"type":"profile","fps":"60.0","p95":"16.7","frames":181}
+12-03 12:07:19.662  5789  5789 I AgnotonCanvas: Bundled scene ready in 348 ms
+12-03 12:07:25.590  5789  5789 I AgnotonCanvas: Frame profile {"type":"profile","fps":"60.0","p95":"16.7","frames":180}
 
 Renderer 60.0 fps · p95 16.7 ms
 Gateway fixture rendered three validated scenes through the backup provider.
@@ -10,8 +10,10 @@ SVG shared (1607 bytes)
 PNG shared (44009 bytes)
 PDF shared (24252 bytes)
 GIF shared (106161 bytes)
-MP4 shared (3232 bytes)
+MP4 shared (34441 bytes)
 
 The completed fixture explainer reopened from encrypted storage after force-stop.
 
-GIF decoder verified all 24 frames at 480 × 272 and 10 fps. The MP4 artifact was copied before the muxer finalized it.
+FFmpeg decoded all 24 frames of each 480 × 272 export at 10 fps. GIF and H.264 MP4 duration were both 2.4 seconds.
+
+Preview cold launch TotalTime was 1,510 ms for Play and 2,638 ms for Power.
