@@ -62,11 +62,20 @@ internal fun ChatScreen(
     data: FoundationState,
     reply: Reply?,
     model: FoundationViewModel,
+    incomingQuestion: String?,
+    onQuestionUsed: () -> Unit,
+    onVisualize: (String) -> Unit,
 ) {
     val chat = data.active
     val messages = chat?.messages.orEmpty()
     val currentReply = reply?.takeIf { it.id == chat?.id }
     var draft by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(incomingQuestion) {
+        if (incomingQuestion != null) {
+            draft = incomingQuestion
+            onQuestionUsed()
+        }
+    }
     val list = rememberLazyListState()
     LaunchedEffect(chat?.id, messages.size, currentReply?.text?.length) {
         if (messages.isNotEmpty()) {
@@ -98,7 +107,8 @@ internal fun ChatScreen(
                 onDraft = { draft = it.take(MAX_PROMPT_CHARS) },
                 busy = reply != null,
                 onSend = {
-                    model.send(draft)
+                    val topic = visualRequest.matchEntire(draft.trim())?.groupValues?.get(1)
+                    if (topic != null) onVisualize(topic) else model.send(draft)
                     draft = ""
                 },
                 onStop = model::stop,
@@ -310,3 +320,5 @@ private const val GRAVE_ACCENT = 96
 private const val FENCE_WIDTH = 3
 private val codeFence = GRAVE_ACCENT.toChar().toString().repeat(FENCE_WIDTH)
 private val languageName = Regex("[A-Za-z0-9_+-]{1,24}")
+
+private val visualRequest = Regex("""(?:explain visually|visualize)\s+(.+)""", RegexOption.IGNORE_CASE)

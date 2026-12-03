@@ -1,6 +1,6 @@
 # Progress
 
-Phase 1 foundation work started at the owner’s direction while the physical spikes and live provider checks continue. The owner confirmed Agnoton starts from a greenfield checkout. The [audit](AUDIT.md) uses the Roamies demo as an interaction reference.
+Phase 2 Canvas work started at the owner’s direction after rechecking Phase 0 and Phase 1. The owner confirmed Agnoton starts from a greenfield checkout. The [audit](AUDIT.md) uses the Roamies demo as an interaction reference.
 
 ## Acceptance and evidence
 
@@ -42,4 +42,19 @@ This slice implements the Phase 0 scaffold and early spike harnesses. The previe
 | Gateway | All 15 Node tests passed. Local Workerd served the signed session and streamed failover through two HTTP fixtures. A SQLite budget rejected the request that would exceed the cap. [Output](evidence/phase1-gateway.txt) |
 | Cold start | Fresh emulator launches took 2,299 ms for Play and 2,634 ms for Power. Play took 1,560 ms after force-stop. The 1.5 s target and the physical OPPO measurement remain open. |
 
-The new app uses Android system fonts and a Compose-drawn orb. Bundled typography, physical TalkBack, text scaling at 200%, and physical Phase 1 verification remain open. Live cloud chat needs a hosted Worker and two configured providers. Phase 2 starts after the remaining foundation checks.
+The new app uses Android system fonts and a Compose-drawn orb. Bundled typography, physical TalkBack, text scaling at 200%, and physical Phase 1 verification remain open. Live cloud chat needs a hosted Worker and two configured providers.
+
+## Phase 0 and 1 recheck
+
+- Confirmed the earlier successful CI runs and the Phase 1 Play APK signature. That APK declares version 0.1.0, min API 26 and target API 36.
+- Reran the local Android unit tests and detekt for the two flavours and both modules. The original suite of 15 gateway tests passed.
+- The three Phase 0 desktop Chromium scenes replayed at 55.0, 58.0 and 59.0 fps in the recheck. The owner's OPPO CPH2495 launch is the physical evidence for the Phase 0 Play APK. Physical S1–S5 data, a live Worker with provider credentials, and the Phase 1 cold-start and TalkBack gates remain open.
+
+## Phase 2 Canvas
+
+- Bundles 20 short visual explainers, 42 primitives, KaTeX, Mermaid, a function plotter and rough drawing. The Canvas tab supports playback, touch pan and zoom, in-session notes and ink, and follow-up questions in Chat.
+- Ships a bounded Scene DSL shared by the render runtime and gateway, a signed scene stream, a public opt-in scene cache and a four-explainer encrypted cache on the phone.
+- Provides single-scene PNG, SVG and PDF snapshots, plus short silent GIF and Android H.264 MP4 clips. [Canvas guide](../canvas/README.md)
+- Cloud generation and provider failover have fixture coverage. A live model run across the 20 prompts, a separate factual review model, physical frame and first-scene measurements, TalkBack, and OPPO hardware codec verification remain open. Calculated plots use Math.js. KaTeX typesets formulas, and generated prose and algebra still need factual review. The renderer currently uses SVG and 2D canvas capture. Model-authored scripting is outside the supported scene format.
+
+Phase 2 uses a side-by-side package for the smoke-signed CI preview so it can be installed alongside the existing APK. Its app storage is separate. The regular Play and Power application IDs are unchanged. [Canvas decisions](decisions/0006-offline-canvas.md)

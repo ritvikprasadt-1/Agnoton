@@ -15,9 +15,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
@@ -104,28 +106,64 @@ internal class BrainGateway {
         session: DeviceSession,
         mode: BrainMode,
         messages: List<Message>,
-    ): Flow<StreamChunk> =
+    ): Flow<StreamChunk> {
+        val turns =
+            messages.takeLast(HISTORY_TURNS).map {
+                ChatTurn(if (it.role == Role.User) "user" else "assistant", it.text)
+            }
+        val payload = ChatRequest(turns, if (mode == BrainMode.Smart) "agnoton-smart" else "agnoton-fast")
+        val fullBody = json.encodeToString(payload)
+        val body =
+            if (fullBody.encodeToByteArray().size <= MAX_REQUEST_BYTES) {
+                fullBody
+            } else {
+                json.encodeToString(payload.copy(messages = turns.takeLast(1)))
+            }
+        val media = "text/event-stream"
+        return readStream(request(session, "/v1/chat", media, body), media) { response, source, emit ->
+            val brain = if (response.header("X-Agnoton-Tier") == "smart") "Smart" else "Fast"
+            readEvents(source) { emit(StreamChunk(it, brain)) }
+        }
+    }
+
+    fun scene(
+        session: DeviceSession,
+        topic: String,
+        sharePublic: Boolean,
+    ): Flow<String> {
+        val body =
+            buildJsonObject {
+                put("topic", topic)
+                put("sharePublic", sharePublic)
+            }.toString()
+        val media = "application/x-ndjson"
+        return readStream(request(session, "/v1/scene", media, body), media) { _, source, emit ->
+            while (!source.exhausted()) {
+                if (!emit(source.readUtf8LineStrict(SCENE_LINE_LIMIT))) break
+            }
+        }
+    }
+
+    private fun request(
+        session: DeviceSession,
+        path: String,
+        media: String,
+        body: String,
+    ): Request =
+        Request
+            .Builder()
+            .url(endpoint(session.gateway, path))
+            .header("Authorization", "Bearer " + session.token)
+            .header("Accept", media)
+            .post(body.toRequestBody(contentType))
+            .build()
+
+    private fun <T> readStream(
+        request: Request,
+        media: String,
+        read: (Response, BufferedSource, (T) -> Boolean) -> Unit,
+    ): Flow<T> =
         callbackFlow {
-            val turns =
-                messages.takeLast(HISTORY_TURNS).map {
-                    ChatTurn(if (it.role == Role.User) "user" else "assistant", it.text)
-                }
-            val payload = ChatRequest(turns, if (mode == BrainMode.Smart) "agnoton-smart" else "agnoton-fast")
-            val fullBody = json.encodeToString(payload)
-            val body =
-                if (fullBody.encodeToByteArray().size <= MAX_REQUEST_BYTES) {
-                    fullBody
-                } else {
-                    json.encodeToString(payload.copy(messages = turns.takeLast(1)))
-                }
-            val request =
-                Request
-                    .Builder()
-                    .url(endpoint(session.gateway, "/v1/chat"))
-                    .header("Authorization", "Bearer " + session.token)
-                    .header("Accept", "text/event-stream")
-                    .post(body.toRequestBody(contentType))
-                    .build()
             val call = client.newCall(request)
             call.enqueue(
                 object : Callback {
@@ -144,11 +182,10 @@ internal class BrainGateway {
                             response.use {
                                 val source = checkedSource(response)
                                 val type = response.header("Content-Type")?.substringBefore(';')
-                                if (!type.equals("text/event-stream", ignoreCase = true)) {
-                                    throw IOException("Gateway did not send a chat stream.")
+                                if (!type.equals(media, ignoreCase = true)) {
+                                    throw IOException("Gateway did not send the expected stream.")
                                 }
-                                val brain = if (response.header("X-Agnoton-Tier") == "smart") "Smart" else "Fast"
-                                readEvents(source) { trySendBlocking(StreamChunk(it, brain)).isSuccess }
+                                read(response, source) { trySendBlocking(it).isSuccess }
                             }
                             close()
                         } catch (error: IOException) {
@@ -224,16 +261,16 @@ internal class BrainGateway {
                 it.encodedPath == "/"
         }
     }
+}
 
-    private fun failed(status: Int): GatewayException {
-        val message =
-            when (status) {
-                STATUS_UNAUTHORIZED -> "Your gateway session expired."
-                STATUS_RATE_LIMIT -> "The gateway's daily energy is used up. Try again tomorrow."
-                else -> "The gateway could not answer. Check Doctor or try again."
-            }
-        return GatewayException(status, message)
-    }
+private fun failed(status: Int): GatewayException {
+    val message =
+        when (status) {
+            STATUS_UNAUTHORIZED -> "Your gateway session expired."
+            STATUS_RATE_LIMIT -> "The gateway's daily energy is used up. Try again tomorrow."
+            else -> "The gateway could not answer. Check Doctor or try again."
+        }
+    return GatewayException(status, message)
 }
 
 internal fun parseDelta(payload: String): String? {
@@ -280,6 +317,7 @@ private fun readEvents(
 internal const val STATUS_UNAUTHORIZED = 401
 private const val STATUS_RATE_LIMIT = 429
 private const val MAX_TOKEN_CHARS = 2048
+private const val SCENE_LINE_LIMIT = 16_384L
 private const val MAX_REQUEST_BYTES = 30_000
 private const val MAX_CONFIG_BYTES = 16_384L
 private const val MAX_EVENT_CHARS = 32_768L

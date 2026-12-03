@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -31,7 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +50,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.agnoton.app.FoundationViewModel
 import com.agnoton.app.R
+import com.agnoton.app.canvas.CanvasScreen
 import com.agnoton.app.data.Appearance
 import com.agnoton.app.data.FoundationState
 import com.agnoton.design.AgnotonSize
@@ -60,6 +65,7 @@ private enum class Tab(
     val icon: ImageVector,
 ) {
     Chat("chat", "Chat", ChatGlyph),
+    Canvas("canvas", "Canvas", Icons.Filled.Create),
     History("history", "History", Icons.Filled.DateRange),
     Settings("settings", "Settings", Icons.Filled.Settings),
 }
@@ -179,6 +185,8 @@ private fun Workspace(
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: Tab.Chat.route
+    var question by rememberSaveable { mutableStateOf<String?>(null) }
+    var topic by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(messages) },
@@ -204,7 +212,16 @@ private fun Workspace(
         ) {
             composable(Tab.Chat.route) {
                 val reply by model.reply.collectAsStateWithLifecycle()
-                ChatScreen(state, reply, model)
+                ChatScreen(state, reply, model, question, { question = null }) {
+                    topic = it
+                    nav.open(Tab.Canvas)
+                }
+            }
+            composable(Tab.Canvas.route) {
+                CanvasScreen(state, model.explainers, topic, { topic = null }) {
+                    question = it
+                    nav.open(Tab.Chat)
+                }
             }
             composable(Tab.History.route) {
                 HistoryScreen(state.conversations, model) { id ->

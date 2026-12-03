@@ -86,4 +86,4 @@ private const val TRANSFORMATION = "AES/GCM/NoPadding"
 private const val IV_BYTES = 12
 private const val TAG_BITS = 128
 private const val KEY_BITS = 256
-private const val MAX_FILE_BYTES = 2_500_000
+private const val MAX_FILE_BYTES = 4_500_000

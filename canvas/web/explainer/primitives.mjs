@@ -1,0 +1,297 @@
+import { arithmetic, diagrams, math, strokes } from "./vendor.mjs";
+
+export const SVG_NS = "http://www.w3.org/2000/svg";
+export const COLOR = { accent: "#86f5b4", text: "#e9f8ef", muted: "#a1b9a9", panel: "#0b1914", grid: "#213d30", gold: "#f3c778" };
+
+export function el(tag, props = {}, content) {
+  const element = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(props)) element.setAttribute(name, value);
+  if (content !== undefined) element.textContent = content;
+  return element;
+}
+
+function label(text, x, y, size = 30, props = {}) {
+  return el("text", { x, y, fill: COLOR.text, "font-size": size, "text-anchor": "middle", "dominant-baseline": "middle", ...props }, text);
+}
+
+function path(d, color, props = {}) {
+  return el("path", { d, fill: "none", stroke: color, "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round", ...props });
+}
+
+function poly(points, ink, props) {
+  return path("M " + points.map(point => point.join(",")).join(" L ") + " Z", ink, props);
+}
+
+function rect(w, h, ink, corner = 18) {
+  return el("rect", { x: 3, y: 3, width: w - 6, height: h - 6, rx: corner, fill: COLOR.panel, stroke: ink, "stroke-width": 3 });
+}
+
+function circle(cx, cy, r, fill, props = {}) {
+  return el("circle", { cx, cy, r, fill, ...props });
+}
+
+function writeLines(group, text, w, h, mono = false) {
+  const lines = String(text || "").split("\n").slice(0, 6).flatMap(line => line.match(/.{1,38}(?:\s|$)|.{1,38}/gu) || [""]);
+  const fontSize = Math.max(12, Math.min(31, w / 24, h / (lines.length + 2)));
+  lines.slice(0, 8).forEach((line, i, visible) => {
+    group.append(label(line.trim(), w / 2, h / 2 + (i - (visible.length - 1) / 2) * fontSize * 1.3, fontSize,
+      mono ? { "font-family": "monospace" } : {}));
+  });
+}
+
+const shapes = {
+  rect: (w, h, ink) => rect(w, h, ink),
+  pill: (w, h, ink) => rect(w, h, ink, h / 2),
+  circle: (w, h, ink) => circle(w / 2, h / 2, Math.min(w, h) / 2 - 4, COLOR.panel, { stroke: ink, "stroke-width": 4 }),
+  ellipse: (w, h, ink) => el("ellipse", { cx: w / 2, cy: h / 2, rx: w / 2 - 4, ry: h / 2 - 4,
+    fill: COLOR.panel, stroke: ink, "stroke-width": 4 }),
+  diamond: (w, h, ink) => poly([[w / 2, 4], [w - 4, h / 2], [w / 2, h - 4], [4, h / 2]], ink, { fill: COLOR.panel }),
+  triangle: (w, h, ink) => poly([[w / 2, 4], [w - 4, h - 4], [4, h - 4]], ink, { fill: COLOR.panel }),
+  hexagon: (w, h, ink) => poly([[w * .25, 4], [w * .75, 4], [w - 4, h / 2], [w * .75, h - 4], [w * .25, h - 4], [4, h / 2]], ink, { fill: COLOR.panel }),
+  star: (w, h, ink) => poly(Array.from({ length: 10 }, (_, i) => {
+    const angle = -Math.PI / 2 + i * Math.PI / 5, radius = i % 2 === 0 ? .47 : .2;
+    return [w / 2 + Math.cos(angle) * w * radius, h / 2 + Math.sin(angle) * h * radius];
+  }), ink, { fill: COLOR.panel }),
+  cloud: (w, h, ink) => path("M" + .18*w + " " + .74*h + " Q0 " + .7*h + "  " + .12*w + " " + .5*h +
+    " Q" + .17*w + " " + .42*h + " " + .3*w + " " + .46*h + " Q" + .39*w + " " + .08*h + " " + .61*w +
+    " " + .31*h + " Q" + .72*w + " " + .22*h + " " + .79*w + " " + .49*h + " Q" + .97*w + " " + .4*h +
+    " " + .92*w + " " + .65*h + " Q" + .91*w + " " + .77*h + " " + .72*w + " " + .74*h + " Z", ink, { fill: COLOR.panel }),
+};
+
+function arrow(w, h, ink, dashed = false) {
+  const y = h / 2, head = Math.min(h * .25, w * .16);
+  const group = el("g");
+  group.append(path("M4 " + y + " H" + (w - 5), ink, dashed ? { "stroke-dasharray": "12 10" } : {}),
+    path("M " + (w - head - 6) + " " + (y - head * .5) + " L" + (w - 5) + " " + y + " L" +
+      (w - head - 6) + " " + (y + head * .5), ink));
+  return group;
+}
+
+function sampledCurve(w, h, amplitude, count) {
+  return Array.from({ length: 65 }, (_, i) =>
+    (i * w / 64).toFixed(1) + "," + (h / 2 + Math.sin(i * Math.PI * count / 32) * amplitude).toFixed(1))
+    .join(" L ");
+}
+
+function orbit(group, w, h, ink, atom = false) {
+  const x = w / 2, y = h / 2, r = Math.min(x, y) * .81;
+  for (const factor of [.7, .88, 1.03]) {
+    group.append(circle(x, y, r * factor, "none", { stroke: COLOR.grid, "stroke-width": 3 }));
+  }
+  if (atom) {
+    for (const angle of [0, 60, 120]) group.append(el("ellipse", {
+      cx: x, cy: y, rx: r, ry: r * .39, fill: "none", stroke: ink, "stroke-width": 3, transform: "rotate(" + angle + " " + x + " " + y + ")",
+    }));
+  }
+  group.append(circle(x, y, r * .27, COLOR.panel, { stroke: ink, "stroke-width": 5 }),
+    circle(x + r * .73, y - r * .61, r * .065, COLOR.gold, { "data-orbiter": x + " " + y }));
+}
+
+function pictogram(group, kind, w, h, ink) {
+  const paths = {
+    person: "M33 88 Q33 53 50 53 Q67 53 67 88 M39 30 A11 11 0 1 0 61 30 A11 11 0 1 0 39 30",
+    flag: "M27 87 V13 Q50 5 73 18 V49 Q50 36 27 45",
+    clock: "M50 11 A39 39 0 1 0 50 89 A39 39 0 1 0 50 11 M50 25 V50 L68 61",
+    book: "M50 23 Q32 12 12 20 V75 Q30 70 50 84 Q70 70 88 75 V20 Q68 12 50 23 V83",
+    battery: "M12 50 H40 M40 25 V75 M56 36 V64 M56 50 H88 M32 19 H22 M27 14 V24 M63 20 H74",
+    resistor: "M8 50 H24 L31 32 L43 68 L55 32 L67 68 L76 50 H92",
+    capacitor: "M8 50 H42 M42 24 V76 M58 24 V76 M58 50 H92",
+    switch: "M8 50 H28 M28 50 L64 28 M68 50 H92 M29 50 A3 3 0 1 0 35 50 M62 50 A3 3 0 1 0 68 50",
+    magnet: "M25 30 V61 Q25 82 50 82 Q75 82 75 61 V30 M35 30 V60 Q35 72 50 72 Q65 72 65 60 V30 M24 47 H36 M64 47 H76",
+    ray: "M12 76 L85 24 M76 24 H85 V33 M20 25 L34 39 M49 15 L53 29 M77 63 L85 76",
+    pin: "M50 86 Q18 53 22 38 Q24 17 50 15 Q76 17 78 38 Q82 53 50 86 M39 42 A11 11 0 1 0 61 42 A11 11 0 1 0 39 42",
+    globe: "M50 11 A39 39 0 1 0 50 89 A39 39 0 1 0 50 11 M11 50 H89 M50 11 Q18 50 50 89 Q82 50 50 11 M19 31 Q50 46 81 31 M19 69 Q50 54 81 69",
+    molecule: "M30 33 L50 56 L74 30 M50 56 L63 81 M20 28 A10 10 0 1 0 40 28 A10 10 0 1 0 20 28 M64 23 A10 10 0 1 0 84 23 A10 10 0 1 0 64 23 M40 59 A10 10 0 1 0 60 59 A10 10 0 1 0 40 59 M55 80 A8 8 0 1 0 71 80 A8 8 0 1 0 55 80",
+  };
+  const size = Math.min(w, h);
+  const item = path(paths[kind], ink, { transform: "translate(" + (w - size) / 2 + " " + (h - size) / 2 + ") scale(" + size / 100 + ")" });
+  group.append(item);
+}
+
+function cards(group, w, h, items, ink, type) {
+  const cols = type === "timeline" ? items.length : Math.ceil(Math.sqrt(items.length));
+  const rows = Math.ceil(items.length / cols);
+  const stepX = w / cols, stepY = h / rows;
+  if (type === "timeline") group.append(path("M30 " + h / 2 + " H" + (w - 30), ink));
+  items.forEach((value, i) => {
+    const x = (i % cols + .5) * stepX, y = (Math.floor(i / cols) + .5) * stepY;
+    if (type === "timeline") {
+      group.append(circle(x, y, 10, ink), label(value, x, y + 40, Math.min(26, stepX / 7)));
+    } else {
+      const tile = rect(stepX * .83, stepY * .7, COLOR.grid);
+      tile.setAttribute("x", x - stepX * .415);
+      tile.setAttribute("y", y - stepY * .35);
+      group.append(tile, label(value, x, y, Math.min(29, stepX / 6)));
+    }
+  });
+}
+
+function graph(group, w, h, values, ink, bars = false, names = []) {
+  const pad = Math.min(w / 8, h / 7, 34);
+  const lo = Math.min(...values, 0);
+  const hi = Math.max(...values, lo + 1);
+  const step = (w - pad * 2) / Math.max(1, values.length - (bars ? 0 : 1));
+  const y = value => h - pad - (value - lo) / (hi - lo) * (h - pad * 2);
+  group.append(path("M" + pad + " " + pad + " V" + (h - pad) + " H" + (w - pad), COLOR.grid));
+  if (bars) {
+    values.forEach((value, i) => {
+      const x = pad + (i + .5) * step;
+      group.append(el("rect", { x: x - step * .28, y: Math.min(y(value), y(0)), width: step * .56,
+        height: Math.max(1, Math.abs(y(value) - y(0))), fill: ink, opacity: .78, rx: 4 }));
+      if (values.length < 9) group.append(label(String(value), x, Math.max(17, y(value) - 16), 19));
+      if (names[i]) group.append(label(names[i], x, h - pad / 2, Math.min(20, step / 8)));
+    });
+  } else {
+    const points = values.map((value, i) => (pad + i * step) + "," + y(value));
+    group.append(path("M" + points.join(" L "), ink));
+    if (values.length < 9) points.forEach((point, i) => {
+      const [x, cy] = point.split(",").map(Number);
+      group.append(circle(x, cy, 6, ink), label(String(values[i]), x, Math.max(18, cy - 21), 18));
+    });
+  }
+}
+
+function pie(group, w, h, values, names, ink) {
+  const r = Math.min(w, h) * .35, cx = w / 2, cy = h * .45;
+  const total = values.reduce((a, b) => a + b, 0);
+  let start = -Math.PI / 2;
+  values.forEach((value, i) => {
+    const angle = 2 * Math.PI * value / total, end = start + angle;
+    const arc = [start, end - 1e-6].map(a => (cx + Math.cos(a) * r) + "," + (cy + Math.sin(a) * r));
+    group.append(path("M" + cx + "," + cy + " L" + arc[0] + " A " + r + " " + r + " 0 " +
+      (angle > Math.PI ? "1" : "0") + " 1 " + arc[1] + " Z", COLOR.panel, { fill: i % 2 ? COLOR.gold : ink, opacity: 1 - (i % 4) * .14 }));
+    start = end;
+  });
+  if (names.length) writeLines(group,
+    names.map((name, i) => name + " " + Math.round(values[i] / total * 100) + "%").join("   /   "),
+    w, h * .2, false);
+  if (names.length) Array.from(group.querySelectorAll("text")).forEach(t => t.setAttribute("transform", "translate(0 " + h * .85 + ")"));
+}
+
+const approvedFunctions = new Set(["sin","cos","tan","sqrt","abs","exp","log"]);
+export async function sampleFunction(formula, domain, count = 81) {
+  if (!/^[0-9xpiea-z+*/^(). \t-]+$/.test(formula) || formula.length > 180) throw new Error("Unsupported plot expression");
+  const { parse } = await arithmetic();
+  const ast = parse(formula);
+  let nodes = 0;
+  ast.traverse((node, property, parent) => {
+    nodes++;
+    if (nodes > 65) throw new Error("Plot expression too large");
+    if (node.isConstantNode && typeof node.value === "number" && Number.isFinite(node.value)) return;
+    if (node.isSymbolNode && (["x", "pi", "e"].includes(node.name) || (property === "fn" && parent?.isFunctionNode))) return;
+    if (node.isOperatorNode && ["+", "-", "*", "/", "^"].includes(node.op)) return;
+    if (node.isParenthesisNode) return;
+    if (node.isFunctionNode && approvedFunctions.has(node.name) && node.args.length === 1) return;
+    throw new Error("Unsupported plot operation");
+  });
+  const code = ast.compile();
+  return Array.from({ length: count }, (_, i) => {
+    const x = domain[0] + (domain[1] - domain[0]) * i / Math.max(1, count - 1);
+    const y = code.evaluate({ x });
+    return Number.isFinite(y) && Math.abs(y) <= 10_000 ? y : null;
+  });
+}
+
+let diagramSequence = 0;
+let diagramQueue = Promise.resolve();
+
+function addRich(group, node, ink) {
+  if (node.kind === "math") {
+    const foreign = el("foreignObject", { width: node.w, height: node.h });
+    const layout = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    layout.className = "math-layout";
+    foreign.append(layout);
+    group.append(foreign);
+    const fallback = label(node.data.formula, node.w / 2, node.h / 2, Math.min(29, node.w / 20), { "data-math-fallback": "" });
+    fallback.setAttribute("visibility", "hidden");
+    group.append(fallback);
+    return math().then(katex => {
+      katex.render(node.data.formula, layout, { trust: false, throwOnError: true, strict: "error", maxExpand: 120, maxSize: 10 });
+    }).catch(() => { foreign.remove(); fallback.removeAttribute("visibility"); });
+  }
+  if (node.kind === "plot") {
+    return sampleFunction(node.data.formula, node.data.domain || [-5, 5]).then(values => {
+      const pad = 28, lo = Math.min(0, ...values.filter(v => v !== null)), hi = Math.max(lo + 1, ...values.filter(v => v !== null));
+      const atY = value => node.h - pad - (value - lo) / (hi - lo) * (node.h - pad * 2);
+      group.append(path("M" + pad + " " + pad + " V" + atY(lo) + " H" + (node.w - pad), COLOR.grid),
+        path("M" + pad + " " + atY(0) + " H" + (node.w - pad), COLOR.grid));
+      let connected = false;
+      const curve = values.map((value, i) => {
+        if (value === null) { connected = false; return ""; }
+        const start = connected ? "L" : "M";
+        connected = true;
+        return start + (pad + i * (node.w - 2 * pad) / (values.length - 1)) + "," + atY(value);
+      }).join(" ");
+      group.append(path(curve, ink), label(node.data.formula, node.w / 2, node.h - 12, 20, { fill: COLOR.muted }));
+    }).catch(() => writeLines(group, "Plot expression unavailable", node.w, node.h));
+  }
+  if (node.kind === "flowchart") {
+    const sequence = ++diagramSequence;
+    const draw = async () => {
+      const mermaid = await diagrams();
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, maxTextSize: 4000,
+        maxEdges: 30, theme: "dark", themeVariables: {
+          primaryColor: "#10261b", primaryTextColor: COLOR.text, primaryBorderColor: ink,
+          lineColor: ink, fontSize: "25px", fontFamily: "sans-serif", background: COLOR.panel,
+        } });
+      const names = node.data.labels.map(entry => entry.replace(/[^\p{L}\p{N} ,.()+\-/%]/gu, " ").trim() || "Step");
+      const program = ["flowchart LR", ...names.map((entry, i) => "n" + i + "[\"" + entry + "\"]"),
+        ...node.data.edges.map(([a,b]) => "n" + a + " --> n" + b)].join("\n");
+      const { svg } = await mermaid.render("agnoton-flow-" + sequence, program);
+      const diagram = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+      diagram.querySelectorAll("script,foreignObject,a,image").forEach(element => element.remove());
+      for (const element of diagram.querySelectorAll("*")) {
+        for (const attribute of Array.from(element.attributes)) {
+          if (attribute.name.startsWith("on") || (attribute.name.endsWith("href") && !attribute.value.startsWith("#"))) {
+            element.removeAttribute(attribute.name);
+          }
+        }
+      }
+      diagram.removeAttribute("style");
+      diagram.setAttribute("width", node.w);
+      diagram.setAttribute("height", node.h);
+      group.append(document.importNode(diagram, true));
+    };
+    const job = diagramQueue.then(draw);
+    diagramQueue = job.catch(() => {});
+    return job.catch(() => cards(group, node.w, node.h, node.data.labels, ink, "timeline"));
+  }
+  return Promise.resolve();
+}
+
+export function paint(group, node, sketch = false) {
+  const { kind, w, h, label: text, data = {} } = node, ink = node.color || COLOR.accent;
+  if (kind in shapes) {
+    group.append(shapes[kind](w, h, ink));
+    if (text) writeLines(group, text, w, h);
+    if (sketch && ["rect","pill","circle","ellipse"].includes(kind)) {
+      return strokes().then(rough => {
+        const painter = rough.svg(group.ownerSVGElement);
+        const pen = { seed: 7, stroke: ink, strokeWidth: 2, roughness: 1.5 };
+        group.append(kind === "circle" || kind === "ellipse" ? painter.ellipse(w/2, h/2, w-9, h-9, pen) :
+          painter.rectangle(4, 4, w-8, h-8, pen));
+      });
+    }
+  } else if (["arrow", "dashed-arrow", "line", "wave", "spring"].includes(kind)) {
+    if (kind.endsWith("arrow")) group.append(arrow(w, h, ink, kind === "dashed-arrow"));
+    else if (kind === "line") group.append(path("M0 " + h / 2 + " H" + w, ink));
+    else group.append(path("M " + sampledCurve(w, h, h * .22, kind === "wave" ? 2 : 8), ink));
+    if (text) group.append(label(text, w / 2, h * .85, Math.min(25, h / 3)));
+  } else if (["orbit", "atom"].includes(kind)) {
+    orbit(group, w, h, ink, kind === "atom");
+  } else if (["timeline", "grid"].includes(kind)) {
+    cards(group, w, h, data.labels ?? ["One", "Two", "Three"], ink, kind);
+  } else if (kind === "pie") {
+    pie(group, w, h, data.values || [1, 2], data.labels || [], ink);
+  } else if (kind === "bars" || kind === "line-chart") {
+    graph(group, w, h, data.values || [2, 4, 3, 5], ink, kind === "bars", data.labels);
+  } else if (["math", "plot", "flowchart"].includes(kind)) {
+    return addRich(group, node, ink);
+  } else if (["text", "badge", "quote", "callout", "code"].includes(kind)) {
+    if (kind !== "text") group.append(rect(w, h, kind === "callout" ? COLOR.gold : COLOR.grid, kind === "badge" ? h / 2 : 18));
+    writeLines(group, text || (data.labels?.join("\n") ?? kind), w, h, kind === "code");
+  } else {
+    pictogram(group, kind, w, h, ink);
+  }
+  return Promise.resolve();
+}

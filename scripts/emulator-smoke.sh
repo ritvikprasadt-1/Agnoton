@@ -65,7 +65,7 @@ launch() {
 }
 
 for edition in play power; do
-  package_name=com.agnoton.app
+  package_name=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
   if [[ "$edition" == power ]]; then package_name+=.power; fi
   apk="app/build/outputs/apk/$edition/release/app-$edition-release.apk"
   adb install -r "$apk" | tee "$evidence_dir/$edition-install.txt"
@@ -78,7 +78,7 @@ for edition in play power; do
   adb exec-out screencap -p > "$evidence_dir/$edition-chat.png"
 done
 
-play=com.agnoton.app
+play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
 launch "$play" >/dev/null
 tap "Calculate 24 × 18"
 wait_label "432" >/dev/null
@@ -139,3 +139,17 @@ done
 [[ "$(grep -c 'POST /v1/session 200' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
 [[ "$(grep -c 'POST /v1/chat 200 backup' "$evidence_dir/gateway-fixture.txt")" == 2 ]]
 printf '%s\n' 'The gateway session survived a force-stop and both replies streamed through the backup.' | tee "$evidence_dir/gateway-persistence.txt"
+
+# Use the debug package only for the fixture-backed flow and WebView profiling.
+tap "Settings"
+tap "Reduce motion"
+tap "Canvas"
+wait_label "Gravity bends the path" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/play-canvas.png"
+pid="$(adb shell pidof "$play" | tr -d '\r')"
+adb forward tcp:9223 "localabstract:webview_devtools_remote_$pid"
+trap 'adb forward --remove tcp:9223 >/dev/null; adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
+node scripts/emulator-canvas.mjs "$play" "$evidence_dir" | tee "$evidence_dir/canvas-smoke.txt"
+grep -q 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt"
+adb logcat -d -s AgnotonCanvas:I > "$evidence_dir/canvas-log.txt"
+grep -q 'Frame profile' "$evidence_dir/canvas-log.txt"

@@ -1,5 +1,10 @@
 import { proxyCompletion, readCompletion } from "../spikes/gateway/worker.mjs";
 
+import { lookupPublicTopic, readSceneRequest, validateSceneStream } from "./scene.mjs";
+import { scenePrompt } from "./prompts/scene-v1.mjs";
+
+export { SceneCache } from "./scene.mjs";
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const SESSION_TTL = 7 * 24 * 60 * 60;
@@ -59,11 +64,13 @@ function providersReady(env, prefix = "") {
 function config(env) {
   const dailySpend = micros(env.DAILY_SPEND_MICROS);
   const perReply = micros(env.MAX_REPLY_SPEND_MICROS);
+  const sceneReply = micros(env.SCENE_MAX_REPLY_SPEND_MICROS);
   const allowPaid = env.ALLOW_PAID === "true";
   return {
     available: providersReady(env) && typeof env.DEVICE_SIGNING_KEY === "string" && env.DEVICE_SIGNING_KEY.length >= 32 &&
       Boolean(env.BUDGET) && dailySpend !== null && perReply !== null && perReply <= dailySpend && (allowPaid || perReply === 0),
     dailySpend,
+    sceneCost: sceneReply !== null && sceneReply <= dailySpend && (allowPaid || sceneReply === 0) ? sceneReply : null,
     perReply,
     smart: providersReady(env, "SMART_"),
   };
@@ -118,14 +125,53 @@ async function complete(request, env, key, now, settings) {
   return new Response(response.body, { status: response.status, headers });
 }
 
+async function explain(request, env, key, now, settings) {
+  const device = await deviceFromToken(key, request.headers.get("authorization"), now);
+  if (!device) return json({ error: "A current device session is required." }, 401);
+  if (settings.sceneCost === null) return json({ error: "Cloud explainers are still being configured." }, 503);
+  const input = await readSceneRequest(request);
+  if (!input) return json({ error: "Invalid explainer topic." }, 400);
+
+  // The base reservation limits even requests for already generated public topics.
+  const access = await reserve(env, key, request, now, { kind: "chat", device, cap: settings.dailySpend, cost: 0 });
+  if (!access.ok) return json({ error: "Daily energy is used up." }, 429);
+  const article = input.sharePublic ? await lookupPublicTopic(input.topic) : null;
+  const cache = article && env.SCENES ? env.SCENES.get(env.SCENES.idFromName("v1:en:" + article.id)) : null;
+  const cacheUrl = "https://scene.internal/content";
+  const headers = {
+    "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store",
+    "x-agnoton-energy-remaining": String(access.remaining),
+  };
+  if (cache) {
+    const cached = await cache.fetch(cacheUrl);
+    if (cached.ok) return new Response(cached.body, { headers: { ...headers, "x-agnoton-scene-cache": "hit" } });
+  }
+
+  if (settings.sceneCost > 0) {
+    const budget = await reserve(env, key, request, now, { kind: "scene-spend", cap: settings.dailySpend, cost: settings.sceneCost });
+    if (!budget.ok) return json({ error: "The daily cloud spend limit is reached." }, 429);
+  }
+
+  const messages = [
+    { role: "system", content: scenePrompt },
+    { role: "user", content: JSON.stringify({ topic: article?.title ?? input.topic, evidence: article?.evidence ?? null }) },
+  ];
+  const relay = await proxyCompletion(messages, upstreams(env, settings.smart), 3600);
+  if (!relay.ok) return relay;
+  const save = cache ? body => cache.fetch(cacheUrl, { method: "PUT", body }) : null;
+  return new Response(validateSceneStream(relay.body, article, save), {
+    headers: { ...headers, "x-agnoton-provider": relay.headers.get("x-agnoton-provider"), "x-agnoton-scene-cache": "miss" },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     const settings = config(env);
     if (path === "/v1/config" && request.method === "GET") {
-      return json({ available: settings.available, dailyEnergy: DAILY_ENERGY, smart: settings.smart });
+      return json({ available: settings.available, dailyEnergy: DAILY_ENERGY, smart: settings.smart, scenes: settings.available && settings.sceneCost !== null });
     }
-    if (path !== "/v1/session" && path !== "/v1/chat") return json({ error: "Route unavailable." }, 404);
+    if (!["/v1/session", "/v1/chat", "/v1/scene"].includes(path)) return json({ error: "Route unavailable." }, 404);
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
     if (!settings.available) return json({ error: "Gateway setup is pending." }, 503);
 
@@ -133,6 +179,7 @@ export default {
       const key = await signingKey(env.DEVICE_SIGNING_KEY);
       const now = Math.floor(Date.now() / 1000);
       if (path === "/v1/session") return await issue(request, env, key, now);
+      if (path === "/v1/scene") return await explain(request, env, key, now, settings);
       return await complete(request, env, key, now, settings);
     } catch {
       return json({ error: "Gateway temporarily unavailable." }, 503);
@@ -158,6 +205,14 @@ export class BudgetGate {
     }
 
     const { device, ip, cap, cost } = reservation;
+    if (reservation.kind === "scene-spend") {
+      return json(await this.storage.transaction(async tx => {
+        const spent = (await tx.get("spend")) ?? 0;
+        if (spent + cost > cap) return { ok: false };
+        await tx.put("spend", spent + cost);
+        return { ok: true };
+      }));
+    }
     const deviceKey = "device:" + device;
     const ipKey = "ip:" + ip;
     const keys = ["total", "spend", deviceKey, ipKey];

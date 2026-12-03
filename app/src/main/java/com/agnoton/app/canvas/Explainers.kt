@@ -1,0 +1,178 @@
+package com.agnoton.app.canvas
+
+import androidx.datastore.core.DataStore
+import com.agnoton.app.brain.BrainGateway
+import com.agnoton.app.brain.GatewayException
+import com.agnoton.app.brain.STATUS_UNAUTHORIZED
+import com.agnoton.app.data.BrainMode
+import com.agnoton.app.data.DeviceSession
+import com.agnoton.app.data.FoundationState
+import com.agnoton.app.data.SavedExplainer
+import com.agnoton.app.effectiveGateway
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+internal data class ExplainerState(
+    val id: Int = 0,
+    val topic: String = "",
+    val lines: List<String> = emptyList(),
+    val loading: Boolean = false,
+    val message: String = "",
+)
+
+internal class Explainers(
+    private val store: DataStore<FoundationState>,
+    private val scope: CoroutineScope,
+) {
+    private val gateway by lazy { BrainGateway() }
+    private val mutable = MutableStateFlow(ExplainerState())
+    val state = mutable.asStateFlow()
+    private var task: Job? = null
+    private var sequence = 0
+    private var validation = CompletableDeferred<Unit>()
+
+    fun open(
+        topic: String,
+        sharePublic: Boolean,
+    ) {
+        val clean = topic.trim().take(TOPIC_LIMIT)
+        if (clean.isBlank()) return
+        task?.cancel()
+        val id = ++sequence
+        validation = CompletableDeferred()
+        task =
+            scope.launch {
+                try {
+                    render(id, clean, sharePublic)
+                } catch (_: TimeoutCancellationException) {
+                    finish(id, "The explainer could not be verified by the canvas.")
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: GatewayException) {
+                    finish(id, error.message.orEmpty())
+                } catch (_: Exception) {
+                    finish(id, "The gateway could not finish this explainer.")
+                }
+            }
+    }
+
+    fun selectLocal() {
+        task?.cancel()
+        mutable.value = ExplainerState()
+    }
+
+    fun validated(id: Int) {
+        if (mutable.value.id == id) validation.complete(Unit)
+    }
+
+    fun invalid(id: Int) {
+        if (mutable.value.id != id) return
+        task?.cancel()
+        mutable.value = mutable.value.copy(loading = false, message = "This explainer could not be validated.")
+    }
+
+    private suspend fun render(
+        id: Int,
+        topic: String,
+        sharePublic: Boolean,
+    ) {
+        val data = store.data.first()
+        val cached = data.explainers.firstOrNull { it.topic.equals(topic, ignoreCase = true) }
+        if (cached != null) {
+            mutable.value = ExplainerState(id, cached.topic, cached.lines)
+            return
+        }
+        val url = effectiveGateway(data.preferences)
+        if (!data.preferences.allowCloud || data.preferences.mode == BrainMode.Private || url.isBlank()) {
+            mutable.value = ExplainerState(message = "Choose a bundled explainer or enable cloud chat in Settings.")
+            return
+        }
+        mutable.value = ExplainerState(id, topic, loading = true)
+        val existing = data.session?.takeIf { it.gateway == url && it.expiresAt > nowSeconds() }
+        var session = existing ?: openSession(url)
+        try {
+            consume(id, session, topic, sharePublic)
+        } catch (error: GatewayException) {
+            if (error.status != STATUS_UNAUTHORIZED || existing == null) throw error
+            session = openSession(url)
+            consume(id, session, topic, sharePublic)
+        }
+        val completed = mutable.value
+        if (completed.id != id || operation(completed.lines.lastOrNull()) != "end") {
+            throw IOException("Incomplete explainer")
+        }
+        withTimeout(VALIDATION_MS) { validation.await() }
+        store.updateData { current ->
+            val retained = current.explainers.filterNot { it.topic.equals(topic, ignoreCase = true) }
+            current.copy(explainers = (listOf(SavedExplainer(topic, completed.lines)) + retained).take(SAVED_LIMIT))
+        }
+        finish(id, "")
+    }
+
+    private suspend fun consume(
+        id: Int,
+        session: DeviceSession,
+        topic: String,
+        sharePublic: Boolean,
+    ) {
+        var bytes = 0
+        gateway.scene(session, topic, sharePublic).collect { line ->
+            val current = mutable.value
+            bytes += line.encodeToByteArray().size
+            if (bytes > STREAM_LIMIT || current.lines.size >= LINE_LIMIT) {
+                throw IOException("The explainer exceeds the size limit")
+            }
+            if (current.id != id || operation(line) !in OPS) throw IOException("Invalid scene stream")
+            mutable.value = current.copy(lines = current.lines + line)
+        }
+    }
+
+    private suspend fun openSession(url: String): DeviceSession {
+        val session = gateway.openSession(url)
+        store.updateData { if (effectiveGateway(it.preferences) == url) it.copy(session = session) else it }
+        return session
+    }
+
+    private fun finish(
+        id: Int,
+        message: String,
+    ) {
+        val current = mutable.value
+        if (current.id == id) {
+            mutable.value = current.copy(loading = false, message = message)
+        } else if (current.id == 0) {
+            mutable.value = current.copy(message = message)
+        }
+    }
+}
+
+private fun operation(line: String?): String? =
+    line?.let {
+        Json
+            .parseToJsonElement(it)
+            .jsonObject["op"]
+            ?.jsonPrimitive
+            ?.content
+    }
+
+private fun nowSeconds(): Long = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())
+
+internal const val TOPIC_LIMIT = 160
+private const val VALIDATION_MS = 10_000L
+private const val SAVED_LIMIT = 4
+private const val LINE_LIMIT = 440
+private const val STREAM_LIMIT = 96_000
+private val OPS = setOf("scene", "add", "update", "animate", "narrate", "camera", "end")
