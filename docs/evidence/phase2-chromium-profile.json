@@ -4,7 +4,7 @@
   "scenes": 60,
   "prompts": 20,
   "primitives": 42,
-  "firstReadyMs": 486,
+  "firstReadyMs": 705,
   "profile": {
     "type": "profile",
     "fps": "60.0",

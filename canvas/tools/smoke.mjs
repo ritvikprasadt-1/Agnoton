@@ -61,7 +61,11 @@ try {
       assert.equal(await page.locator("#sources button").textContent(), item.source.label);
       const node = page.locator('[data-id="subject"]');
       assert.ok(await node.locator("*").count() > 0, title);
-      if (kind === "math") assert.equal(await node.locator(".katex").count(), 1, title);
+      if (kind === "math") {
+        const formula = node.locator(".katex math");
+        await formula.waitFor();
+        assert.ok(await formula.evaluate(math => math.getBoundingClientRect().width > 0), title);
+      }
       if (title === "The final balance") assert.equal(await node.locator("[data-computation]").textContent(), "Result: 115.7625");
       if (title === "Find the match") assert.equal(await node.locator("[data-computation]").textContent(), "x = 4");
       if (kind === "flowchart") assert.equal(await node.locator('svg[aria-roledescription="flowchart-v2"]').count(), 1, title);
@@ -90,6 +94,11 @@ try {
   await page.locator("#play").click();
   await event("pause");
   await page.locator("summary").click();
+  await page.locator("#quiz").click();
+  assert.match(await page.locator("#question").textContent(), /gravity bends the path/);
+  await page.locator("#reveal").click();
+  assert.equal(await page.locator("#question").textContent(), library[0].chapters[0][1]);
+  await page.locator("#questionDialog button[value=close]").click();
   await page.locator("#note").click();
   await page.locator("#noteValue").fill("An orbit note");
   await page.locator("#noteDialog button[value=add]").click();

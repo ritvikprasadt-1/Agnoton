@@ -101,7 +101,8 @@ function syncCaption(time, speak = false) {
   const segment = frameSpeech(time);
   if (segment === activeSpeech) return;
   activeSpeech = segment;
-  caption.textContent = segment?.text ?? "";
+  const visible = segment ?? scene()?.narration.findLast(item => item.at <= time);
+  caption.textContent = visible?.text ?? "";
   if (speak && segment) post("speak", { text: segment.text, rate });
   else if (speak) post("pause");
 }
@@ -402,7 +403,7 @@ get("quiz").onclick = () => {
   get("question").textContent = "How would you explain " + scene().title.toLowerCase() + " in your own words?";
   get("questionDialog").showModal();
 };
-get("reveal").onclick = () => { get("question").textContent = caption.textContent; };
+get("reveal").onclick = () => { get("question").textContent = scene()?.narration.map(segment => segment.text).join(" ") ?? ""; };
 controls.share.onclick = () => { void exportScene(get("format").value); };
 
 window.CanvasHost = {

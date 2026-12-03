@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -12,10 +12,6 @@ const { metafile } = await build({
   outdir: output, bundle: true, splitting: true, format: "esm", minify: true, metafile: true,
   legalComments: "linked", outExtension: { ".js": ".mjs" }, target: ["chrome100"],
 });
-const katex = join(root, "node_modules/katex");
-await cp(join(katex, "dist", "katex.min.css"), join(output, "katex.css"));
-await cp(join(katex, "dist", "fonts"), join(output, "fonts"), { recursive: true });
-
 const runtimeModules = new Set(Object.keys(metafile.inputs).map(path =>
   path.match(/^node_modules\/(?:@[^/]+\/)?[^/]+/)?.[0]).filter(Boolean));
 // The Mermaid package generates bundled SVG artwork before the Android build.

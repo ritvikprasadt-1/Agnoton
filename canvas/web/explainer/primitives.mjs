@@ -293,7 +293,10 @@ function addRich(group, node, ink) {
     fallback.setAttribute("visibility", "hidden");
     group.append(fallback);
     const typeset = math().then(katex => {
-      katex.render(node.data.formula, layout, { trust: false, throwOnError: true, strict: "error", maxExpand: 120, maxSize: 10 });
+      if (typeof MathMLElement !== "function") throw new Error("Native MathML unavailable");
+      katex.render(node.data.formula, layout, {
+        output: "mathml", displayMode: true, trust: false, throwOnError: true, strict: "error", maxExpand: 120, maxSize: 10,
+      });
     }).catch(() => { foreign.remove(); fallback.removeAttribute("visibility"); });
     return Promise.all([typeset, computedMath(group, node, ink)]);
   }
