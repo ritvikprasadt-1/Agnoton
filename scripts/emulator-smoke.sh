@@ -153,3 +153,14 @@ node scripts/emulator-canvas.mjs "$play" "$evidence_dir" | tee "$evidence_dir/ca
 grep -q 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt"
 adb logcat -d -s AgnotonCanvas:I > "$evidence_dir/canvas-log.txt"
 grep -q 'Frame profile' "$evidence_dir/canvas-log.txt"
+
+adb shell am force-stop "$play"
+launch "$play" >/dev/null
+tap "Canvas"
+tap "New topic"
+wait_label "Cached on this phone" >/dev/null
+wait_label "Gateway fixture explainer" >/dev/null
+tap "Gateway fixture explainer"
+wait_label "Gravity bends the path" >/dev/null
+[[ "$(grep -c 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
+printf '%s\n' 'The completed fixture explainer reopened from encrypted storage after force-stop.'   | tee "$evidence_dir/canvas-persistence.txt"

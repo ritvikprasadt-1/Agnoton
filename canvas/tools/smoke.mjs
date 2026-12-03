@@ -47,7 +47,8 @@ try {
     window.events.some(item => item.type === type && (!format || item.format === format)), [type, format]);
   await event("ready");
   const timing = await page.evaluate(() => performance.now());
-  await page.locator("#content").waitFor();
+  await page.locator("#content > g").waitFor();
+  assert.ok(await page.locator("#content > g").evaluate(node => node.getBBox().width > 0));
   await page.screenshot({ path: evidence + "/gravity.png", fullPage: true });
 
   for (const item of library) {

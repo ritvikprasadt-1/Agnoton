@@ -1,0 +1,16 @@
+{
+  "chromium": "156.0.8078.79",
+  "viewport": "412x880",
+  "scenes": 60,
+  "prompts": 20,
+  "primitives": 42,
+  "firstReadyMs": 486,
+  "profile": {
+    "type": "profile",
+    "fps": "60.0",
+    "p95": "16.8",
+    "frames": 181
+  },
+  "consoleErrors": [],
+  "exports": "PNG, SVG, PDF input, GIF and 24 MP4 source frames"
+}
