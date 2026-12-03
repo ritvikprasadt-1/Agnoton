@@ -10,7 +10,9 @@ adb shell getprop ro.build.version.release | tee "$evidence_dir/android-version.
 adb shell input keyevent 82
 
 dump() {
-  adb shell uiautomator dump /sdcard/agnoton-smoke.xml >/dev/null
+  local result
+  result="$(adb shell uiautomator dump /sdcard/agnoton-smoke.xml)" || return 1
+  [[ "$result" == *"dumped to:"* ]] || return 1
   adb exec-out cat /sdcard/agnoton-smoke.xml > "$ui_dump"
 }
 
@@ -55,7 +57,7 @@ wait_label() {
 
 tap() {
   local bounds x y checked
-  bounds="$(wait_label "$1")"
+  bounds="$(wait_label "$1")" || return 1
   read -r x y checked <<< "$bounds"
   adb shell input tap "$x" "$y"
 }
@@ -63,6 +65,22 @@ tap() {
 launch() {
   adb shell am start -W -n "$1/com.agnoton.app.MainActivity"
 }
+
+navigate() {
+  local tab="$1" marker="$2"
+  for _ in 1 2 3 4; do
+    if dump && find_label "$marker" >/dev/null; then return 0; fi
+    tap "$tab" || return 1
+    sleep 1
+  done
+  wait_label "$marker" >/dev/null
+}
+
+capture_failure() {
+  adb exec-out screencap -p > "$evidence_dir/failure.png" || true
+  adb logcat -d -s AndroidRuntime:E AgnotonCanvas:I > "$evidence_dir/failure-log.txt" || true
+}
+trap capture_failure ERR
 
 for edition in play power; do
   package_name=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
@@ -83,10 +101,10 @@ launch "$play" >/dev/null
 tap "Calculate 24 × 18"
 wait_label "432" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-local-reply.png"
-tap "History"
+navigate "History" "Search chats"
 wait_label "Calculate 24 × 18" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-history.png"
-tap "Settings"
+navigate "Settings" "Appearance"
 tap "Reduce motion"
 read -r x y checked <<< "$(wait_label "Reduce motion")"
 [[ "$checked" == true ]]
@@ -94,7 +112,7 @@ adb exec-out screencap -p > "$evidence_dir/play-settings.png"
 adb shell am force-stop "$play"
 launch "$play" > "$evidence_dir/play-restart.txt"
 wait_label "432" >/dev/null
-tap "Settings"
+navigate "Settings" "Appearance"
 read -r x y checked <<< "$(wait_label "Reduce motion")"
 [[ "$checked" == true ]]
 printf '%s\n' 'Local chat and Reduce Motion survived a force-stop.' | tee "$evidence_dir/play-persistence.txt"
@@ -110,20 +128,21 @@ for _ in 1 2 3 4 5; do
 done
 grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"
 adb reverse tcp:8788 tcp:8788
+adb shell am force-stop "$play"
 launch "$play" >/dev/null
-tap "Settings"
+wait_label "Message" >/dev/null
+navigate "Settings" "Appearance"
 read -r width height < <(adb shell wm size | tr -d '\r' | awk 'END {split($NF, a, "x"); print a[1], a[2]}')
 for _ in 1 2 3; do
   if dump && find_label "Allow cloud chat" >/dev/null; then break; fi
   adb shell input swipe "$((width/2))" "$((height*3/4))" "$((width/2))" "$((height/4))" 400
 done
 tap "Allow cloud chat"
-tap "Chat"
+navigate "Chat" "Message"
 trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
 send_prompt() {
   tap "Message"
   adb shell input text "$1"
-  adb shell input keyevent 4
   tap "Send message"
   wait_label "The backup is streaming." >/dev/null
 }
@@ -141,11 +160,9 @@ done
 printf '%s\n' 'The gateway session survived a force-stop and both replies streamed through the backup.' | tee "$evidence_dir/gateway-persistence.txt"
 
 # Use the debug package only for the fixture-backed flow and WebView profiling.
-tap "Settings"
+navigate "Settings" "Appearance"
 tap "Reduce motion"
-tap "Canvas"
-wait_label "Gravity bends the path" >/dev/null
-adb exec-out screencap -p > "$evidence_dir/play-canvas.png"
+navigate "Canvas" "New topic"
 pid="$(adb shell pidof "$play" | tr -d '\r')"
 adb forward tcp:9223 "localabstract:webview_devtools_remote_$pid"
 trap 'adb forward --remove tcp:9223 >/dev/null; adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
@@ -156,11 +173,12 @@ grep -q 'Frame profile' "$evidence_dir/canvas-log.txt"
 
 adb shell am force-stop "$play"
 launch "$play" >/dev/null
-tap "Canvas"
+navigate "Canvas" "New topic"
 tap "New topic"
 wait_label "Cached on this phone" >/dev/null
 wait_label "Gateway fixture explainer" >/dev/null
 tap "Gateway fixture explainer"
 wait_label "Gravity bends the path" >/dev/null
 [[ "$(grep -c 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
-printf '%s\n' 'The completed fixture explainer reopened from encrypted storage after force-stop.'   | tee "$evidence_dir/canvas-persistence.txt"
+printf '%s\n' 'The completed fixture explainer reopened from encrypted storage after force-stop.' \
+  | tee "$evidence_dir/canvas-persistence.txt"

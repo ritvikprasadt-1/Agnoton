@@ -47,7 +47,8 @@ const host = event => evaluate("CanvasHost.request(" + JSON.stringify(JSON.strin
 const adb = (...args) => execFileSync("adb", args, { timeout: 10_000 });
 const shareDirectory = "cache/canvas-exports";
 try {
-  assert.equal(await evaluate("document.querySelector('#chapter').textContent"), "Gravity bends the path");
+  await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'Gravity bends the path'"), "initial offline scene");
+  await writeFile(evidence + "/play-canvas.png", adb("exec-out", "screencap", "-p"));
   assert.ok(await evaluate("document.querySelector('#content > g') !== null"));
   await evaluate("document.querySelector('#next').click()");
   assert.equal(await evaluate("document.querySelector('#position').textContent"), "2 / 3");
