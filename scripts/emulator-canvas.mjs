@@ -46,6 +46,21 @@ let sequence = 0;
 const host = event => evaluate("CanvasHost.request(" + JSON.stringify(JSON.stringify(event)) + ")");
 const adb = (...args) => execFileSync("adb", args, { timeout: 10_000 });
 const shareDirectory = "cache/canvas-exports";
+const resumedActivity = () => adb("shell", "dumpsys", "activity", "activities").toString()
+  .split("\n").find(line => line.includes("topResumedActivity")) ?? "";
+const chooserVisible = () => /ChooserActivity|ResolverActivity/.test(resumedActivity());
+async function closeChooser() {
+  await until(chooserVisible, "Android share sheet");
+  // The chooser can report itself resumed before Android accepts back input.
+  for (let attempt = 0; attempt < 3 && chooserVisible(); attempt++) {
+    await sleep(700);
+    if (chooserVisible()) adb("shell", "input", "keyevent", "4");
+    await sleep(750);
+  }
+  await until(() => resumedActivity().includes(app + "/com.agnoton.app.MainActivity"), "Agnoton resumed after sharing");
+  await until(() => evaluate("document.visibilityState === 'visible' && !document.querySelector('#share').disabled"),
+    "visible canvas after sharing");
+}
 try {
   await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'Gravity bends the path'"), "initial offline scene");
   await writeFile(evidence + "/play-canvas.png", adb("exec-out", "screencap", "-p"));
@@ -54,24 +69,6 @@ try {
   assert.equal(await evaluate("document.querySelector('#position').textContent"), "2 / 3");
   await evaluate("document.querySelector('#prev').click()");
 
-  for (const [format, signature] of [["SVG", "<svg"], ["PNG", "PNG"], ["PDF", "%PDF"], ["GIF", "GIF8"], ["MP4", "ftyp"]]) {
-    await evaluate(`document.querySelector('#format').value = "${format}"; document.querySelector('#share').click()`);
-    const filename = await until(() => {
-      try {
-        const outputs = adb("shell", "run-as", app, "ls", shareDirectory).toString().trim().split(/\s+/);
-        return outputs.find(file => file.endsWith("." + format.toLowerCase()));
-      } catch { return null; }
-    }, format + " written on Android");
-    const file = await until(() => {
-      const bytes = adb("exec-out", "run-as", app, "cat", shareDirectory + "/" + filename);
-      return bytes.length > 50 && bytes.subarray(0, 18).includes(Buffer.from(signature)) ? bytes : null;
-    }, format + " file signature");
-    await writeFile(evidence + "/canvas-export." + format.toLowerCase(), file);
-    await until(() => /ChooserActivity|ResolverActivity/.test(adb("shell", "dumpsys", "activity", "activities").toString()
-      .split("\n").find(line => line.includes("topResumedActivity")) ?? ""), "Android share sheet");
-    adb("shell", "input", "keyevent", "4");
-    console.log(format + " shared (" + file.length + " bytes)");
-  }
 
   await host({ type: "profile" });
   const profile = await until(async () => {
@@ -86,6 +83,24 @@ try {
   const final = await evaluate("document.querySelector('#chapter').textContent");
   assert.equal(final, "Gravity bends the path");
   console.log("Gateway fixture rendered three validated scenes through the backup provider.");
+
+  for (const [format, signature] of [["SVG", "<svg"], ["PNG", "PNG"], ["PDF", "%PDF"], ["GIF", "GIF8"], ["MP4", "ftyp"]]) {
+    await evaluate(`document.querySelector('#format').value = "${format}"; document.querySelector('#share').click()`);
+    const filename = await until(() => {
+      try {
+        const outputs = adb("shell", "run-as", app, "ls", shareDirectory).toString().trim().split(/\s+/);
+        return outputs.find(file => file.endsWith("." + format.toLowerCase()));
+      } catch { return null; }
+    }, format + " written on Android", ["GIF", "MP4"].includes(format) ? 40_000 : 15_000);
+    const file = await until(() => {
+      const bytes = adb("exec-out", "run-as", app, "cat", shareDirectory + "/" + filename);
+      return bytes.length > 50 && bytes.subarray(0, 18).includes(Buffer.from(signature)) ? bytes : null;
+    }, format + " file signature");
+    await writeFile(evidence + "/canvas-export." + format.toLowerCase(), file);
+    await closeChooser();
+    console.log(format + " shared (" + file.length + " bytes)");
+  }
+
 } finally {
   socket.close();
 }
