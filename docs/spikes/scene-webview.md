@@ -26,3 +26,5 @@ The documented Android MediaMuxer output formats support an MP4 container. The G
 The production Canvas has SVG, PNG and PDF export, a GIF encoder and an Android MediaCodec MP4 path. Its desktop Chromium test confirms export preparation and records a 60 fps profile. The test fixture is the first bundled orbit scene at a 412 × 880 viewport. [Phase 2 browser profile](../evidence/phase2-chromium-profile.json)
 
 On the OPPO CPH2495, install the Phase 2 Play preview, disable Wi-Fi and mobile data, and open **Canvas**. Pick **How satellites stay in orbit** and step through all three scenes. In **Canvas tools**, select each export format, choose an installed app in the share sheet and reopen the resulting file, including playback of GIF and MP4. Repeat with TalkBack and report any controls that cannot be reached. Device profile and hardware codec output remain separate physical checks.
+
+The Phase 2 Android 16 emulator measured 60.0 fps on the orbit scene, shared the five export formats and decoded all 24 captured GIF frames. The MP4 artifact was captured before finalization and needs a complete-file decode. [Android evidence](../evidence/phase2-android.txt)
