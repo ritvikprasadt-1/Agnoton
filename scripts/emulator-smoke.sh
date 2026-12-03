@@ -143,6 +143,8 @@ trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null 
 send_prompt() {
   tap "Message"
   adb shell input text "$1"
+  wait_label "${1//%s/ }" >/dev/null
+  adb shell input keyevent 4
   tap "Send message"
   wait_label "The backup is streaming." >/dev/null
 }
