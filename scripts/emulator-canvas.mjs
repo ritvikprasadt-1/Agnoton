@@ -50,7 +50,6 @@ const resumedActivity = () => adb("shell", "dumpsys", "activity", "activities").
   .split("\n").find(line => line.includes("topResumedActivity")) ?? "";
 const chooserVisible = () => /ChooserActivity|ResolverActivity/.test(resumedActivity());
 async function closeChooser() {
-  await until(chooserVisible, "Android share sheet");
   // The chooser can report itself resumed before Android accepts back input.
   for (let attempt = 0; attempt < 3 && chooserVisible(); attempt++) {
     await sleep(700);
@@ -92,15 +91,18 @@ try {
         return outputs.find(file => file.endsWith("." + format.toLowerCase()));
       } catch { return null; }
     }, format + " written on Android", ["GIF", "MP4"].includes(format) ? 40_000 : 15_000);
+    await until(chooserVisible, format + " share sheet after the file is written");
     const file = await until(() => {
       const bytes = adb("exec-out", "run-as", app, "cat", shareDirectory + "/" + filename);
       return bytes.length > 50 && bytes.subarray(0, 18).includes(Buffer.from(signature)) ? bytes : null;
     }, format + " file signature");
+    if (format === "MP4") {
+      assert.ok(file.includes(Buffer.from("moov")), "MP4 is missing its finalized movie metadata");
+    }
     await writeFile(evidence + "/canvas-export." + format.toLowerCase(), file);
     await closeChooser();
     console.log(format + " shared (" + file.length + " bytes)");
   }
-
 } finally {
   socket.close();
 }
