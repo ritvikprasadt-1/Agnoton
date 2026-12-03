@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>Agnoton Canvas</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./runtime.mjs"></script>
+</head>
+<body>
+  <main aria-label="Visual explainer">
+    <div class="library">
+      <label for="library">Explainer</label>
+      <select id="library"></select>
+    </div>
+    <div class="stage">
+      <svg id="board" viewBox="0 0 960 540" role="group" aria-label="Interactive visual canvas">
+        <title>Visual canvas</title>
+        <g id="content"></g>
+        <g id="annotations"></g>
+      </svg>
+      <button class="fit" id="fit" title="Fit canvas">Fit</button>
+    </div>
+    <section class="captions" aria-label="Scene narration">
+      <div class="scene-heading">
+        <h2 id="chapter"></h2>
+        <span id="position"></span>
+      </div>
+      <p id="caption"></p>
+      <p id="hint" role="status" aria-live="polite"></p>
+    </section>
+    <div class="transport" aria-label="Playback controls">
+      <button id="prev" aria-label="Previous scene">‹</button>
+      <button class="primary" id="play">Play</button>
+      <button id="next" aria-label="Next scene">›</button>
+      <button id="replay" aria-label="Replay scene">↺</button>
+      <button id="rate" aria-label="Playback speed" aria-pressed="false">1×</button>
+    </div>
+    <label class="sr-only" for="seek">Scene playback position</label>
+    <input id="seek" type="range" min="0" value="0" step="50">
+    <details>
+      <summary>Canvas tools</summary>
+      <div class="tools">
+        <button id="draw" aria-pressed="false">Draw</button>
+        <button id="note">Add note</button>
+        <button id="undo">Undo</button>
+        <button id="sketch" aria-pressed="false">Sketch</button>
+        <button id="zoomIn" aria-label="Zoom in">＋</button>
+        <button id="zoomOut" aria-label="Zoom out">−</button>
+      </div>
+      <div class="tools">
+        <button id="deep">Go deeper</button>
+        <button id="quiz">Quiz me</button>
+      </div>
+      <div class="export">
+        <label for="format">Export</label>
+        <select id="format"><option>PNG</option><option>SVG</option><option>PDF</option><option>GIF</option><option>MP4</option></select>
+        <button id="share">Share</button>
+      </div>
+    </details>
+    <div id="sources" aria-label="Sources"></div>
+  </main>
+  <dialog id="noteDialog">
+    <form method="dialog">
+      <label for="noteValue">Canvas note</label>
+      <input id="noteValue" maxlength="100" autocomplete="off">
+      <button value="cancel">Cancel</button><button value="add" class="primary">Add</button>
+    </form>
+  </dialog>
+  <dialog id="questionDialog">
+    <div id="question"></div>
+    <form method="dialog"><button value="close">Close</button><button id="reveal" type="button" class="primary">Reveal answer</button></form>
+  </dialog>
+</body>
+</html>

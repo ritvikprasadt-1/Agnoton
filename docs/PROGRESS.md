@@ -1,6 +1,6 @@
 # Progress
 
-Phase 1 foundation work started at the owner’s direction while the physical spikes and live provider checks continue. The owner confirmed Agnoton starts from a greenfield checkout. The [audit](AUDIT.md) uses the Roamies demo as an interaction reference.
+Phase 2 Canvas work started at the owner’s direction after rechecking Phase 0 and Phase 1. The owner confirmed Agnoton starts from a greenfield checkout. The [audit](AUDIT.md) uses the Roamies demo as an interaction reference.
 
 ## Acceptance and evidence
 
@@ -11,7 +11,7 @@ Phase 1 foundation work started at the owner’s direction while the physical sp
 | Release install | Both test-signed APKs installed and launched on the Android 16 x86_64 emulator. [Run](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/46861722803) · [APK and screenshot artifact](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/46861722803/artifacts/15595375365) |
 | Play release on a physical phone | Install and launch passed on OPPO CPH2495 running Android 15 (API 35). The owner reported the result and supplied a screenshot of the Agnoton Play edition screen. |
 | Device spikes S1–S5 | Physical test access pending |
-| S6 offline scene spike | Three hand-written fixtures rendered at 60 fps in desktop Chromium. Android WebView timing and MP4/GIF export implementation and verification are pending. |
+| S6 offline scene spike | The original hand-written fixtures rendered at 60 fps in desktop Chromium. The Phase 2 Canvas added the Android WebView renderer and MP4/GIF exports. Physical timing and codec verification remain open. |
 | S7 gateway spike | Ten Node tests passed. Wrangler also streamed through the primary and backup fixtures. Live providers pending. |
 
 ## Owner inputs for Phase 0 exit
@@ -42,4 +42,23 @@ This slice implements the Phase 0 scaffold and early spike harnesses. The previe
 | Gateway | All 15 Node tests passed. Local Workerd served the signed session and streamed failover through two HTTP fixtures. A SQLite budget rejected the request that would exceed the cap. [Output](evidence/phase1-gateway.txt) |
 | Cold start | Fresh emulator launches took 2,299 ms for Play and 2,634 ms for Power. Play took 1,560 ms after force-stop. The 1.5 s target and the physical OPPO measurement remain open. |
 
-The new app uses Android system fonts and a Compose-drawn orb. Bundled typography, physical TalkBack, text scaling at 200%, and physical Phase 1 verification remain open. Live cloud chat needs a hosted Worker and two configured providers. Phase 2 starts after the remaining foundation checks.
+The new app uses Android system fonts and a Compose-drawn orb. Bundled typography, physical TalkBack, text scaling at 200%, and physical Phase 1 verification remain open. Live cloud chat needs a hosted Worker and two configured providers.
+
+## Phase 0 and 1 recheck
+
+- Confirmed the earlier successful CI runs and the Phase 1 Play APK signature. That APK declares version 0.1.0, min API 26 and target API 36.
+- Reran the local Android unit tests and detekt for the two flavours and both modules. The original suite of 15 gateway tests passed.
+- The three Phase 0 desktop Chromium scenes replayed at 55.0, 58.0 and 59.0 fps in the recheck. The owner's OPPO CPH2495 launch is the physical evidence for the Phase 0 Play APK. Physical S1–S5 data, a live Worker with provider credentials, and the Phase 1 cold-start and TalkBack gates remain open.
+
+## Phase 2 Canvas
+
+- Bundles 20 short visual explainers, 42 primitives, KaTeX, built-in Mermaid diagrams, a function plotter and rough drawing. The Canvas tab supports playback, touch pan and zoom, in-session notes and ink, and follow-up questions in Chat.
+- Ships a bounded Scene DSL shared by the render runtime and gateway, a signed scene stream, a public opt-in scene cache and a four-explainer encrypted cache on the phone.
+- Provides single-scene PNG, SVG and PDF snapshots, plus short silent GIF and Android H.264 MP4 clips. [Canvas guide](../canvas/README.md)
+- All 25 Canvas schema and golden tests passed. Browser CI rendered all 60 bundled scenes at a 412 × 880 viewport. The orbit scene was ready after 669 ms and measured 60.0 fps with 16.8 ms p95 frame time. Browser export checks cover PNG, SVG, GIF, the Android PDF input, and the 24 source frames for MP4. [Browser CI evidence](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47097340412/artifacts/15713334174) · [Local frame profile](evidence/phase2-chromium-profile.json) · [Canvas screenshot](evidence/phase2-canvas.png)
+- All 17 gateway tests passed. Wrangler accepted both Durable Object bindings in a dry run. Local Workerd streamed two validated explanations after a primary 503 and refused the third at the configured spend cap. [Gateway fixture output](evidence/phase2-gateway-fixtures.txt) A live model run across the 20 prompts, a separate factual review model, physical frame and first-scene measurements, TalkBack, and OPPO hardware codec verification remain open. Math.js computes plot samples, arithmetic expressions and solutions to one-variable linear equations. KaTeX typesets formulas. Generated prose and symbolic reasoning beyond those operations still need factual review. The renderer currently uses SVG and 2D canvas capture. Model-authored scripting is outside the supported scene format.
+
+
+The Android 16 x86_64 emulator installed both signed preview editions. Cold launches took 1,510 ms for Play and 2,638 ms for Power in the final run. Local chat and Reduce Motion survived force-stop, and the app reused one signed session for two fixture-backed replies. Android Canvas drew its first bundled scene after 348 ms and profiled at 60.0 fps with a 16.7 ms p95 frame time. A streamed scene reopened from encrypted storage after force-stop. Android shared all five formats. FFmpeg decoded all 24 frames of both the GIF and the MediaCodec H.264 MP4. Gateway, Canvas and Android CI passed. [Android measurements and export results](evidence/phase2-android.txt) · [Android CI evidence](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47101340940/artifacts/15715799969) · [Android Canvas screenshot](evidence/phase2-canvas-android.png)
+
+Phase 2 uses a side-by-side package for the smoke-signed CI preview so it can be installed alongside the existing APK. Its app storage is separate. The regular Play and Power application IDs are unchanged. [Canvas decisions](decisions/0006-offline-canvas.md)

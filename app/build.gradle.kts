@@ -17,7 +17,8 @@ android {
             .toInt()
 
     defaultConfig {
-        applicationId = "com.agnoton.app"
+        val canvasPreview = providers.gradleProperty("agnotonCanvasPreview").orNull == "true"
+        applicationId = if (canvasPreview) "com.agnoton.app.canvaspreview" else "com.agnoton.app"
         minSdk =
             libs.versions.minSdk
                 .get()
@@ -26,8 +27,8 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.2.0"
         val gateway = providers.gradleProperty("agnotonGatewayUrl").orNull.orEmpty()
         require(gateway.matches(Regex("""[A-Za-z0-9:/.-]*"""))) { "Expected a plain HTTPS base URL" }
         buildConfigField("String", "GATEWAY_URL", "\"" + gateway + "\"")
@@ -43,6 +44,11 @@ android {
             applicationIdSuffix = ".power"
         }
     }
+
+    sourceSets.getByName("main").assets.srcDirs(
+        rootProject.file("canvas/web"),
+        layout.buildDirectory.dir("generated/canvasAssets"),
+    )
 
     buildFeatures {
         compose = true
@@ -87,6 +93,29 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.compose.icons)
-    debugImplementation(libs.webkit)
+    implementation(libs.webkit)
     testImplementation(libs.junit)
+}
+
+val canvasRoot = rootProject.layout.projectDirectory.dir("canvas")
+val installCanvasPackages by tasks.registering(Exec::class) {
+    workingDir(canvasRoot)
+    commandLine("npm", "ci", "--no-audit", "--no-fund")
+    inputs.files(canvasRoot.file("package.json"), canvasRoot.file("package-lock.json"))
+    outputs.file(canvasRoot.file("node_modules/.package-lock.json"))
+}
+
+val bundleCanvasAssets by tasks.registering(Exec::class) {
+    dependsOn(installCanvasPackages)
+    workingDir(canvasRoot)
+    val output = layout.buildDirectory.dir("generated/canvasAssets/explainer")
+    commandLine("npm", "run", "bundle", "--", output.get().asFile.absolutePath)
+    inputs.dir(canvasRoot.dir("tools"))
+    inputs.file(canvasRoot.file("package-lock.json"))
+    outputs.dir(output)
+    doFirst { delete(output) }
+}
+
+tasks.named("preBuild") {
+    dependsOn(bundleCanvasAssets)
 }

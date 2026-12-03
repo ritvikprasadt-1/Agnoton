@@ -61,7 +61,7 @@ test("provides configuration without exposing keys and fails closed without spen
   const request = new Request("https://gateway.example/v1/config");
   const env = environment();
   const ready = await (await worker.fetch(request, env)).json();
-  assert.deepEqual(ready, { available: true, dailyEnergy: 20, smart: false });
+  assert.deepEqual(ready, { available: true, dailyEnergy: 20, smart: false, scenes: false });
   delete env.MAX_REPLY_SPEND_MICROS;
   assert.equal((await worker.fetch(post("session", {}), env)).status, 503);
 });

@@ -46,11 +46,18 @@ data class DeviceSession(
 )
 
 @Serializable
+data class SavedExplainer(
+    val topic: String,
+    val lines: List<String>,
+)
+
+@Serializable
 data class FoundationState(
     val preferences: Preferences = Preferences(),
     val session: DeviceSession? = null,
     val conversations: List<Conversation> = emptyList(),
     val activeId: String? = null,
+    val explainers: List<SavedExplainer> = emptyList(),
 ) {
     val active: Conversation?
         get() = conversations.firstOrNull { it.id == activeId }

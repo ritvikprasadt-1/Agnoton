@@ -13,6 +13,7 @@ import com.agnoton.app.brain.Route
 import com.agnoton.app.brain.STATUS_UNAUTHORIZED
 import com.agnoton.app.brain.StreamChunk
 import com.agnoton.app.brain.pickRoute
+import com.agnoton.app.canvas.Explainers
 import com.agnoton.app.data.Conversation
 import com.agnoton.app.data.DeviceSession
 import com.agnoton.app.data.FoundationState
@@ -45,6 +46,7 @@ class FoundationViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
     private val store = application.foundationStore
+    internal val explainers by lazy { Explainers(store, viewModelScope) }
     private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 

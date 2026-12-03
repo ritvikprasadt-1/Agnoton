@@ -4,9 +4,10 @@
   "compatibility_date": "2026-12-02",
   "workers_dev": false,
   "durable_objects": {
-    "bindings": [{ "name": "BUDGET", "class_name": "BudgetGate" }]
+    "bindings": [{ "name": "BUDGET", "class_name": "BudgetGate" }, { "name": "SCENES", "class_name": "SceneCache" }]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["BudgetGate"] }
+    { "tag": "v1", "new_sqlite_classes": ["BudgetGate"] },
+    { "tag": "v2", "new_sqlite_classes": ["SceneCache"] }
   ]
 }

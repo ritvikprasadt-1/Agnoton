@@ -53,7 +53,7 @@ function hasContent(event) {
     typeof choice.delta?.content === "string" && choice.delta.content.length > 0);
 }
 
-async function openProvider(upstream, messages, signal) {
+async function openProvider(upstream, messages, signal, maxTokens) {
   const response = await fetch(upstream.url, {
     method: "POST",
     redirect: "manual",
@@ -61,7 +61,7 @@ async function openProvider(upstream, messages, signal) {
       authorization: "Bearer " + upstream.key,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ model: upstream.model, messages, stream: true, max_tokens: 128 }),
+    body: JSON.stringify({ model: upstream.model, messages, stream: true, max_tokens: maxTokens }),
     signal,
   });
 
@@ -95,14 +95,14 @@ async function openProvider(upstream, messages, signal) {
   throw new Error("Upstream did not return a completion token within the initial byte budget");
 }
 
-async function waitForFirstToken(upstream, messages, controller) {
+async function waitForFirstToken(upstream, messages, controller, maxTokens) {
   let timer;
   try {
     return await Promise.race([
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("First token timeout")), FIRST_TOKEN_MS);
       }),
-      openProvider(upstream, messages, controller.signal),
+      openProvider(upstream, messages, controller.signal, maxTokens),
     ]);
   } finally {
     clearTimeout(timer);
@@ -133,7 +133,7 @@ function relay({ reader, chunks }, signalController) {
   });
 }
 
-export async function proxyCompletion(messages, env) {
+export async function proxyCompletion(messages, env, maxTokens = 128) {
   let upstreams;
   try {
     upstreams = [provider(env, "PRIMARY"), provider(env, "BACKUP")];
@@ -144,7 +144,7 @@ export async function proxyCompletion(messages, env) {
   for (const upstream of upstreams) {
     const controller = new AbortController();
     try {
-      const result = await waitForFirstToken(upstream, messages, controller);
+      const result = await waitForFirstToken(upstream, messages, controller, maxTokens);
       if (result.reader) {
         return new Response(relay(result, controller), {
           headers: {

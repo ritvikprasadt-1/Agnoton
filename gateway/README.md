@@ -8,7 +8,7 @@ From the repository root, install the pinned Wrangler version.
 
 ```sh
 npm ci --prefix spikes/gateway
-node --test gateway/worker.test.mjs spikes/gateway/worker.test.mjs
+node --test gateway/*.test.mjs spikes/gateway/worker.test.mjs
 spikes/gateway/node_modules/.bin/wrangler dev --config gateway/wrangler.jsonc
 ```
 
@@ -22,6 +22,7 @@ For a live test, put environment values into the ignored `gateway/.dev.vars`. Fo
 | `PRIMARY_KEY` and `BACKUP_KEY` | Separate provider credentials stored as secrets |
 | `DAILY_SPEND_MICROS` | Total daily dollar cap in millionths of a dollar |
 | `MAX_REPLY_SPEND_MICROS` | A conservative upper bound for the maximum input and output on both attempts |
+| `SCENE_MAX_REPLY_SPEND_MICROS` | Separate worst-case reservation per scene miss across both possible provider attempts. Set zero only for verified free plans. Omit to leave cloud scenes disabled. |
 | `ALLOW_PAID` | Defaults to off. Set true only after approving a priced provider and its budget. |
 | `SMART_PRIMARY_*` and `SMART_BACKUP_*` | Optional second provider pair under the same worst-case budget |
 
@@ -34,7 +35,13 @@ The free-tier setup uses zero for both spend fields, and requires separately ver
 3. In **Doctor**, select **Check gateway**. Send a generic prompt from Chat and look for the Fast or Smart badge on the reply.
 4. Verify primary and backup live using a test deployment that intentionally returns a primary 503. Revert to the intended provider configuration after the test.
 
-The Android app calls `POST /v1/session` without a provider key and writes the signed session into Keystore-encrypted data. Then it uses `POST /v1/chat` with the session as a bearer token. Cloud settings apply to text chat only. The gateway keeps no message log in this version. Choose provider agreements that match the prompts you intend to send.
+The Android app calls `POST /v1/session` without a provider key and writes the signed session into Keystore-encrypted data. Then it uses `POST /v1/chat` with the session as a bearer token. Cloud settings apply to chat and new explainer requests. The gateway keeps no message log in this version. Choose provider agreements that match the prompts you intend to send.
+
+## Stream visual scenes
+
+Call `POST /v1/scene` with the signed device token and a JSON body such as `{"topic":"Orbit","sharePublic":true}`. The response uses `application/x-ndjson` and ends in a validated `end` operation. The `scenes` flag in `GET /v1/config` checks the spend configuration. Each request consumes daily energy. A cache miss reserves the configured scene cost and requests at most 3,600 completion tokens per attempt.
+
+Only explicit public requests can resolve Wikipedia articles and use the shared cache. The Worker keys the seven-day cache by schema and canonical article ID, replaces all model-supplied URLs with the resolved reference, and writes only complete scenes. An ungrounded request has no source link. The two SQLite Durable Objects bind automatically with the Wrangler migrations. Test against the provided HTTP fixtures before enabling a live route.
 
 ## Preview a deployment
 
