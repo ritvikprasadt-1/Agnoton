@@ -2,12 +2,12 @@ package com.agnoton.app.agent
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.text.TextUtils
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.text.htmlEncode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -85,7 +85,7 @@ internal class HeadlessPageObserver(
                     }
                 val html =
                     page.paragraphs.joinToString("", prefix = HTML_START) {
-                        "<p>${TextUtils.htmlEncode(it)}</p>"
+                        "<p>${it.htmlEncode()}</p>"
                     }
                 web.loadDataWithBaseURL(SNAPSHOT_ORIGIN, html, "text/html", "UTF-8", null)
             }
