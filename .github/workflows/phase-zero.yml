@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      AGNOTON_PACKAGE_BASE: com.agnoton.app.research51preview
+      AGNOTON_PACKAGE_BASE: com.agnoton.app.research52preview
       AGNOTON_RESEARCH_ONLY: ${{ contains(github.event.head_commit.message || '', '[research smoke]') || contains(github.event.head_commit.message || '', '[research release]') }}
     steps:
       - uses: actions/checkout@v4

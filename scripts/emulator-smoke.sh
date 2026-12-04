@@ -83,7 +83,7 @@ navigate() {
 
 capture_failure() {
   adb exec-out screencap -p > "$evidence_dir/failure.png" || true
-  adb logcat -d -s AndroidRuntime:E AgnotonCanvas:I > "$evidence_dir/failure-log.txt" || true
+  adb logcat -d -s AndroidRuntime:E AgnotonCanvas:I AgnotonResearch:D > "$evidence_dir/failure-log.txt" || true
 }
 trap capture_failure ERR
 
