@@ -61,6 +61,12 @@ private data class ChatRequest(
     val stream: Boolean = true,
 )
 
+@Serializable
+internal data class GeneratedImage(
+    val mime: String,
+    val base64: String,
+)
+
 internal data class StreamChunk(
     val text: String,
     val brain: String,
@@ -71,6 +77,7 @@ internal class GatewayException(
     message: String,
 ) : IOException(message)
 
+@Suppress("TooManyFunctions")
 internal class BrainGateway {
     private val json = Json { ignoreUnknownKeys = true }
     private val contentType = "application/json".toMediaType()
@@ -144,6 +151,21 @@ internal class BrainGateway {
         }
     }
 
+    suspend fun illustration(
+        session: DeviceSession,
+        brief: String,
+    ): GeneratedImage {
+        val body =
+            buildJsonObject {
+                put("topic", brief)
+                put("sharePublic", false)
+            }.toString()
+        val post = request(session, "/v1/illustration", "application/json", body)
+        val image = json.decodeFromString<GeneratedImage>(fetchText(post, MAX_IMAGE_RESPONSE_BYTES))
+        require(image.mime in setOf("image/png", "image/jpeg") && image.base64.length in 1..MAX_IMAGE_BASE64)
+        return image
+    }
+
     private fun request(
         session: DeviceSession,
         path: String,
@@ -209,7 +231,10 @@ internal class BrainGateway {
         return url.newBuilder().encodedPath(path).build()
     }
 
-    private suspend fun fetchText(request: Request): String =
+    private suspend fun fetchText(
+        request: Request,
+        limit: Long = MAX_CONFIG_BYTES,
+    ): String =
         suspendCancellableCoroutine { cont ->
             val call = client.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
@@ -230,7 +255,7 @@ internal class BrainGateway {
                             val result =
                                 response.use {
                                     val body = checkedSource(it)
-                                    if (body.request(MAX_CONFIG_BYTES + 1)) {
+                                    if (body.request(limit + 1)) {
                                         throw IOException("Gateway response is too large.")
                                     }
                                     body.readUtf8()
@@ -325,3 +350,6 @@ private const val HISTORY_TURNS = 6
 private const val CONNECT_TIMEOUT_SECONDS = 5L
 private const val READ_TIMEOUT_SECONDS = 15L
 private const val CALL_TIMEOUT_SECONDS = 40L
+
+private const val MAX_IMAGE_RESPONSE_BYTES = 648_192L
+private const val MAX_IMAGE_BASE64 = 640_000

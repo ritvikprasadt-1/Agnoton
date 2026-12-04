@@ -13,8 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,9 +32,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
@@ -46,12 +52,15 @@ internal fun CanvasScreen(
     explainers: Explainers,
     initialTopic: String?,
     onTopicUsed: () -> Unit,
+    onBack: () -> Unit,
     onAsk: (String) -> Unit,
 ) {
     var dialogOpen by remember { mutableStateOf(false) }
     var request by remember { mutableStateOf<TopicRequest?>(null) }
     var failure by remember { mutableStateOf(false) }
     val model by explainers.state.collectAsStateWithLifecycle()
+    val dark = MaterialTheme.colorScheme.background.luminance() < DARK_SURFACE_LUMINANCE
+    var checkpoint by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialTopic) {
         if (initialTopic != null) {
@@ -60,33 +69,26 @@ internal fun CanvasScreen(
         }
     }
     Column(Modifier.fillMaxSize()) {
-        CanvasHeader { dialogOpen = true }
+        CanvasHeader(onBack) { dialogOpen = true }
         if (failure) {
             Text(
                 "The canvas renderer stopped. Open another tab and return to retry.",
                 Modifier.padding(AgnotonSpacing.inset),
             )
         } else {
-            key(data.preferences.reduceMotion) {
+            key(data.preferences.reduceMotion, dark) {
                 SceneSurface(
                     reduceMotion = data.preferences.reduceMotion,
+                    dark = dark,
+                    checkpoint = checkpoint,
                     model = model,
                     request = request,
                     onRequestUsed = { request = null },
                 ) { event ->
                     when (event.optString("type")) {
-                        "generate" -> explainers.open(event.optString("topic"), event.optBoolean("sharePublic"))
-                        "localSelected" -> explainers.selectLocal()
-                        "invalidScene" -> explainers.invalid(event.optInt("id"))
-                        "validScene" -> explainers.validated(event.optInt("id"))
-                        "ask" ->
-                            event
-                                .optString("question")
-                                .trim()
-                                .take(TOPIC_LIMIT)
-                                .takeIf { it.isNotEmpty() }
-                                ?.let(onAsk)
+                        "checkpoint" -> checkpoint = validCheckpoint(event)
                         "rendererGone" -> failure = true
+                        else -> handleBookEvent(event, explainers, onAsk)
                     }
                 }
             }
@@ -104,13 +106,38 @@ internal fun CanvasScreen(
     }
 }
 
+private fun handleBookEvent(
+    event: JSONObject,
+    explainers: Explainers,
+    onAsk: (String) -> Unit,
+) {
+    when (event.optString("type")) {
+        "generate" -> explainers.open(event.optString("topic"), event.optBoolean("sharePublic"))
+        "localSelected" -> explainers.selectLocal()
+        "illustrate" -> explainers.illustrate(event.optString("brief"), event.optString("id"))
+        "invalidScene" -> explainers.invalid(event.optInt("id"))
+        "validScene" -> explainers.validated(event.optInt("id"))
+        "ask" ->
+            event
+                .optString("question")
+                .trim()
+                .take(TOPIC_LIMIT)
+                .takeIf { it.isNotEmpty() }
+                ?.let(onAsk)
+    }
+}
+
 @Composable
-private fun CanvasHeader(onNewTopic: () -> Unit) {
+private fun CanvasHeader(
+    onBack: () -> Unit,
+    onNewTopic: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = AgnotonSpacing.inset, end = AgnotonSpacing.small),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
     ) {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to chat") }
         Text("Canvas", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         TextButton(onClick = onNewTopic) { Text("New topic") }
     }
@@ -124,6 +151,8 @@ private data class TopicRequest(
 @Composable
 private fun SceneSurface(
     reduceMotion: Boolean,
+    dark: Boolean,
+    checkpoint: String?,
     model: ExplainerState,
     request: TopicRequest?,
     onRequestUsed: () -> Unit,
@@ -138,7 +167,7 @@ private fun SceneSurface(
     val exports = remember { CanvasExports(context, scope, dispatch::status) }
     val web =
         remember {
-            openSceneWeb(context, reduceMotion) { message ->
+            openSceneWeb(context, reduceMotion, dark) { message ->
                 when (message.optString("type")) {
                     "ready" -> {
                         ready = true
@@ -160,16 +189,41 @@ private fun SceneSurface(
             web.destroy()
         }
     }
+    SceneBridge(web, ready, checkpoint, model, request, onRequestUsed, dispatch)
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
+        if (!ready) Text("Opening offline canvas…", Modifier.align(Alignment.TopStart).padding(AgnotonSpacing.inset))
+    }
+}
+
+@Composable
+private fun SceneBridge(
+    web: WebView,
+    ready: Boolean,
+    checkpoint: String?,
+    model: ExplainerState,
+    request: TopicRequest?,
+    onRequestUsed: () -> Unit,
+    dispatch: SceneDispatch,
+) {
     LaunchedEffect(ready, request) {
         if (ready && request != null) {
             web.deliver("topic", "topic" to request.topic, "sharePublic" to request.share)
             onRequestUsed()
         }
     }
+    LaunchedEffect(ready) {
+        if (ready && request == null && model.id == 0) {
+            checkpoint?.let { web.deliver(JSONObject(it).put("type", "restore")) }
+        }
+    }
     LaunchedEffect(ready, model) { if (ready) dispatch.sync(model) }
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
-        if (!ready) Text("Opening offline canvas…", Modifier.align(Alignment.TopStart).padding(AgnotonSpacing.inset))
+    LaunchedEffect(ready, model.illustration) {
+        if (ready) {
+            model.illustration?.let {
+                web.deliver("illustrationResult", "id" to it.id, "base64" to it.base64, "mime" to it.mime)
+            }
+        }
     }
 }
 
@@ -272,4 +326,23 @@ private fun TopicDialog(
     )
 }
 
+private fun validCheckpoint(event: JSONObject): String? {
+    val lesson = event.optString("lesson")
+    val chapter = event.optInt("chapter", -1)
+    val elapsed = event.optInt("elapsed", -1)
+    val validLesson = lesson.matches(Regex("[a-z0-9-]{1,40}"))
+    if (!validLesson || chapter !in 0 until CHAPTER_LIMIT || elapsed !in 0..SCENE_TIME_LIMIT) {
+        return null
+    }
+    return JSONObject()
+        .put("lesson", lesson)
+        .put("chapter", chapter)
+        .put("elapsed", elapsed)
+        .toString()
+}
+
+private const val CHAPTER_LIMIT = 7
+private const val SCENE_TIME_LIMIT = 30_000
 private const val SOURCE_URL_LIMIT = 256
+
+private const val DARK_SURFACE_LUMINANCE = 0.5f

@@ -30,7 +30,7 @@ const url = "http://127.0.0.1:" + server.address().port;
 const executablePath = process.env.CANVAS_CHROMIUM;
 let browser;
 try {
-  browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
+  browser = await chromium.launch({ executablePath, args: ["--no-sandbox", "--enable-unsafe-swiftshader"] });
   const page = await browser.newPage({ viewport: { width: 412, height: 880 }, isMobile: true, hasTouch: true });
   const errors = [], failed = [], outbound = [], consoleErrors = [];
   page.on("pageerror", error => errors.push(String(error)));
@@ -47,12 +47,17 @@ try {
     window.events.some(item => item.type === type && (!format || item.format === format)), [type, format]);
   await event("ready");
   const timing = await page.evaluate(() => performance.now());
+  await page.locator("#threeLayer canvas").waitFor({ timeout: 15000 });
+  await page.screenshot({ path: evidence + "/pulsar-3d.png", fullPage: true });
+  await page.locator("#libraryButton").click();
+  await page.locator("#librarySearch").fill("satellites");
+  await page.locator('[data-library-id="orbit"]').click();
   await page.locator("#content > g").waitFor();
   assert.ok(await page.locator("#content > g").evaluate(node => node.getBBox().width > 0));
   await page.screenshot({ path: evidence + "/gravity.png", fullPage: true });
 
   for (const item of library) {
-    await page.selectOption("#library", item.id);
+    await page.locator("#library").selectOption(item.id, { force: true });
     for (const [index, [title, narration, kind]] of item.chapters.entries()) {
       await page.evaluate(() => window.CanvasHost.settled());
       assert.equal(await page.locator("#chapter").textContent(), title);
@@ -84,7 +89,7 @@ try {
   assert.equal(await page.locator("#content [data-flow-connectors] path").count(), 4);
   await page.screenshot({ path: evidence + "/primitives.png", fullPage: true });
 
-  await page.selectOption("#library", library[0].id);
+  await page.locator("#library").selectOption(library[0].id, { force: true });
   await page.locator("[data-id='subject']").press("Enter");
   await event("ask");
   await page.locator("#play").click();
@@ -112,7 +117,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(stage.x + 120, stage.y + 80, { steps: 8 });
   await page.mouse.up();
-  assert.equal(await page.locator("#annotations path").count(), 1);
+  assert.equal(await page.locator("#vectors polyline").count(), 1);
   await page.locator("#undo").click();
   await page.locator("#draw").click();
 
@@ -129,6 +134,27 @@ try {
   await event("videoEnd");
   assert.equal(await page.evaluate(() => window.events.filter(e => e.type === "videoFrame").length), 24);
   await page.locator("summary").click();
+
+  await host({ type: "topic", topic: "What is a pulsar animated?", sharePublic: false });
+  await page.locator("#threeLayer canvas").waitFor({ timeout: 15000 });
+  const initialAngle = await page.locator("#threeLayer canvas").getAttribute("data-angle");
+  await page.locator("#play").click();
+  await page.waitForFunction(angle => document.querySelector("#threeLayer canvas")?.dataset.angle !== angle, initialAngle);
+  await page.locator("#play").click();
+  await page.locator("#rotateRight").click();
+  await page.locator("summary").click();
+  await page.locator("#modelExport").click();
+  await event("export", "GLB");
+  const glb = await page.evaluate(() => window.events.find(e => e.format === "GLB").data);
+  const buffer = Buffer.from(glb, "base64");
+  assert.equal(buffer.toString("ascii", 0, 4), "glTF");
+  assert.equal(buffer.readUInt32LE(8), buffer.length);
+  await host({ type: "topic", topic: "plot 1/x from -4 to 4" });
+  await page.locator("#content [data-curve]").waitFor();
+  const curve = await page.locator("#content [data-curve]").getAttribute("d");
+  assert.ok((curve.match(/M/g) ?? []).length >= 2, curve);
+  await page.screenshot({ path: evidence + "/function.png", fullPage: true });
+  await page.locator("#library").selectOption(library[0].id, { force: true });
 
   await host({ type: "profile" });
   await event("profile");

@@ -20,6 +20,23 @@ const array = (items, maxItems, minItems = 0) => ({ type: "array", items, maxIte
 const object = (properties, required = Object.keys(properties)) =>
   ({ type: "object", properties, required, additionalProperties: false });
 
+const modelNumber = { type: "number", minimum: -12, maximum: 12 };
+const scaleNumber = { type: "number", minimum: 0.05, maximum: 5 };
+const modelType = { enum: ["pulsar", "globe", "stellar-cutaway", "horizon", "custom"] };
+const model = object({
+  type: modelType,
+  highlights: array({ enum: ["rotation-axis", "magnetic-beams", "observer", "layers", "horizon", "grid"] }, 6),
+  spin: { type: "number", minimum: -4, maximum: 4 },
+  meshes: array(object({
+    shape: { enum: ["sphere", "cube", "cone", "cylinder", "torus", "octahedron"] },
+    position: array(modelNumber, 3, 3),
+    scale: array(scaleNumber, 3, 3),
+    rotation: array(modelNumber, 3, 3),
+    color,
+  }, ["shape", "position", "scale", "color"]), 18, 1),
+}, ["type"]);
+const extraKinds = ["model3d", "diagram", "illustration"];
+
 const data = object({
   values: array(number, 40, 1),
   labels: array(str(60), 12, 1),
@@ -28,6 +45,11 @@ const data = object({
   expression: str(180),
   linear: array(number, 2, 2),
   domain: array(number, 2, 2),
+  yDomain: array(number, 2, 2),
+  model,
+  svg: str(2600),
+  palette: array(color, 3, 3),
+  composition: { enum: ["nebula", "stellar-layers", "wavefield"] },
 }, []);
 const source = object({
   label: str(100),
@@ -39,7 +61,7 @@ const definitions = {
   scene: object({
     v: { const: VERSION }, id: identifier, title: str(100), durationMs: span, sources: array(source, 6),
   }, ["v", "id", "title", "durationMs"]),
-  add: object({ id: identifier, kind: { enum: PRIMITIVES }, ...geometry, ...style, data },
+  add: object({ id: identifier, kind: { enum: [...PRIMITIVES, ...extraKinds] }, ...geometry, ...style, data },
     ["id", "kind", "x", "y", "w", "h"]),
   update: object({ id: identifier, ...geometry, ...style }, ["id"]),
   animate: object({ id: identifier, property: { enum: ANIMATABLE }, from: number, to: number, at: time, durationMs: span }),
@@ -97,12 +119,17 @@ function parseLine(line) {
 
 function validateElement(node) {
   const { kind, data: fields = {} } = node;
+  if (kind === "model3d" && (!fields.model || (fields.model.type === "custom" && !fields.model.meshes))) {
+    reject("valid model descriptor required");
+  }
+  if (kind === "diagram" && !fields.svg) reject("SVG diagram required");
+  if (kind === "illustration" && !fields.composition) reject("illustration composition required");
   if ((kind === "math" || kind === "plot") && !fields.formula) reject("formula required");
   if (fields.expression || fields.linear) {
     if (kind !== "math" || (fields.expression && fields.linear)) reject("invalid computation");
     if (fields.linear?.[0] === 0) reject("linear coefficient must be nonzero");
   }
-  if (fields.domain && fields.domain[1] <= fields.domain[0]) reject("invalid plot domain");
+  if ([fields.domain, fields.yDomain].some(domain => domain && domain[1] <= domain[0])) reject("invalid plot domain");
   if (kind === "flowchart") {
     if (!fields.labels || !fields.edges || fields.edges.some(edge => edge.some(i => i >= fields.labels.length))) {
       reject("invalid flowchart");
@@ -117,6 +144,9 @@ function applyToScene(scene, operation) {
     case "add":
       if (scene.nodes.has(id) || scene.nodes.size >= LIMITS.elements) reject("duplicate or excessive elements");
       validateElement(rest);
+      if (rest.kind === "model3d" && [...scene.nodes.values()].some(node => node.kind === "model3d")) {
+        reject("one 3D viewport per scene");
+      }
       scene.nodes.set(id, { id, ...rest });
       return;
     case "update":

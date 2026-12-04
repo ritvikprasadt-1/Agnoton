@@ -3,7 +3,7 @@ name: Agnoton build and smoke checks
 on:
   pull_request:
   push:
-    branches: [main, phase-0, phase-1, phase-2]
+    branches: [main, phase-0, phase-1, phase-2, studio]
 
 defaults:
   run:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      AGNOTON_PACKAGE_BASE: com.agnoton.app.canvaspreview
+      AGNOTON_PACKAGE_BASE: com.agnoton.app.studiopreview
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

@@ -101,7 +101,11 @@ launch "$play" >/dev/null
 tap "Calculate 24 × 18"
 wait_label "432" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-local-reply.png"
-navigate "History" "Search chats"
+tap "Commands"
+wait_label "Open Canvas" >/dev/null
+adb shell input keyevent 4
+tap "Back to history"
+wait_label "Search chats" >/dev/null
 wait_label "Calculate 24 × 18" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-history.png"
 navigate "Settings" "Appearance"

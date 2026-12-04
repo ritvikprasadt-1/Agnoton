@@ -61,7 +61,24 @@ async function closeChooser() {
     "visible canvas after sharing");
 }
 try {
-  await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'Gravity bends the path'"), "initial offline scene");
+  await until(() => evaluate("!!window.CanvasHost"), "Canvas runtime");
+  await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'A lighthouse in space'"), "offline pulsar lesson");
+  await until(() => evaluate(
+    "!!document.querySelector('#threeLayer canvas') || document.querySelector('#modelHint')?.textContent.startsWith('3D is unavailable')",
+  ), "3D viewport or WebGL fallback");
+  await writeFile(evidence + "/studio-pulsar.png", adb("exec-out", "screencap", "-p"));
+  const angle = await evaluate("document.querySelector('#threeLayer canvas')?.dataset.angle ?? null");
+  if (angle !== null) {
+    await evaluate("document.querySelector('#play').click()");
+    await until(() => evaluate("document.querySelector('#threeLayer canvas').dataset.angle !== " + JSON.stringify(angle)),
+      "3D model animation");
+    await evaluate("document.querySelector('#play').click()");
+    console.log("Android WebView rendered an animated Three.js pulsar.");
+  } else {
+    console.log("Android WebView displayed the bundled 2D fallback for the pulsar.");
+  }
+  await host({ type: "topic", topic: "How satellites stay in orbit" });
+  await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'Gravity bends the path'"), "offline orbit lesson");
   await writeFile(evidence + "/play-canvas.png", adb("exec-out", "screencap", "-p"));
   assert.ok(await evaluate("document.querySelector('#content > g') !== null"));
   await evaluate("document.querySelector('#next').click()");

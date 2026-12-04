@@ -1,0 +1,3 @@
+# 0007 Studio renderers and planning
+
+Canvas retains the bounded Scene DSL so both older lessons and streamed explainers use the same render and export paths. Konva handles editable vector marks. Three.js provides one lazy WebGL viewport per scene and exports portable geometry as GLB. The app can show a vector preview when a device cannot create the viewport. The Director compiles validated tool calls from the local router today and gives a future local model the same interface. Procedural illustration stays offline. A user-triggered image provider uses the Brain Gateway and its existing signed sessions, quotas and spend limits. Konva and Three.js are MIT, while the existing Mermaid build-time authoring path remains subject to the APK dependency allowlist.

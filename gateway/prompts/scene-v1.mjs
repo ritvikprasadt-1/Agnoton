@@ -16,4 +16,11 @@ For computed results give a math node data.expression such as "100*1.05^3", or d
 Use {"op":"animate","id":"shape","property":"opacity","from":0,"to":1,"at":0,"durationMs":800}
 or animate x, y, or rotation. Use non-overlapping narration inside scene bounds:
 {"op":"narrate","text":"Clear, concise spoken explanation.","at":0,"durationMs":10000,"highlight":"shape"}.
+Use a model3d element when physical rotation or viewpoint clarifies a chapter. Supply data.model
+with type pulsar, globe, stellar-cutaway, horizon, or custom. Built-in highlights include rotation-axis,
+magnetic-beams, observer, layers, horizon, and grid. Give a custom model 1 to 18 meshes, each with a
+shape (sphere, cube, cone, cylinder, torus or octahedron), position and scale triples, and hex color.
+Optional rotation is a radians triple. Specify spin in radians per second from -4 to 4.
+Use one viewport per scene. For abstract image-like art use kind illustration with data.composition
+nebula, stellar-layers, or wavefield and an optional palette of three six-digit hex colors.
 Make the first scene immediately drawable. After the last scene emit {"op":"end"}.`;

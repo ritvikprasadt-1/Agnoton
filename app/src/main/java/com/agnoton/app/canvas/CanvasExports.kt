@@ -192,4 +192,5 @@ private val MIME =
         "SVG" to "image/svg+xml",
         "PDF" to "application/pdf",
         "GIF" to "image/gif",
+        "GLB" to "model/gltf-binary",
     )
