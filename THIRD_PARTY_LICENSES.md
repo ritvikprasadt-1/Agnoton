@@ -15,3 +15,8 @@ Phase 2 uses AndroidX WebKit (Apache-2.0) for the app's local asset origin. The 
 - [Rough.js](https://github.com/rough-stuff/rough/blob/master/LICENSE)
 - [gifenc](https://github.com/mattdesl/gifenc/blob/main/LICENSE.md)
 - [Math.js](https://github.com/josdejong/mathjs/blob/develop/LICENSE)
+
+Studio adds Konva for the vector editor and Three.js for interactive 3D and GLB. Both are MIT. The bundle retains their notices, and the adaptive launcher artwork is original to Agnoton.
+
+- [Konva](https://github.com/konvajs/konva/blob/master/LICENSE)
+- [Three.js](https://github.com/mrdoob/three.js/blob/dev/LICENSE)

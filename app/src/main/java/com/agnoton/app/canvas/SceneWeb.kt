@@ -18,6 +18,7 @@ import org.json.JSONObject
 internal fun openSceneWeb(
     context: Context,
     reduceMotion: Boolean,
+    dark: Boolean,
     onEvent: (JSONObject) -> Unit,
 ): WebView {
     val local = WebViewAssetLoader.AssetsPathHandler(context)
@@ -75,10 +76,18 @@ internal fun openSceneWeb(
                 }
             }
         }
-        val motion = if (reduceMotion) "reduce" else "default"
-        val profile = if (BuildConfig.DEBUG) "1" else "0"
-        loadUrl("$CANVAS_ORIGIN/assets/explainer/index.html?motion=$motion&profile=$profile")
+        loadUrl(canvasAddress(reduceMotion, dark))
     }
+}
+
+private fun canvasAddress(
+    reduceMotion: Boolean,
+    dark: Boolean,
+): String {
+    val motion = if (reduceMotion) "reduce" else "default"
+    val profile = if (BuildConfig.DEBUG) "1" else "0"
+    val theme = if (dark) "dark" else "light"
+    return "$CANVAS_ORIGIN/assets/explainer/index.html?motion=$motion&profile=$profile&theme=$theme"
 }
 
 internal fun WebView.deliver(
@@ -87,6 +96,10 @@ internal fun WebView.deliver(
 ) {
     val payload = JSONObject().put("type", type)
     for ((key, value) in data) payload.put(key, value)
+    deliver(payload)
+}
+
+internal fun WebView.deliver(payload: JSONObject) {
     evaluateJavascript("window.CanvasHost?.request(" + JSONObject.quote(payload.toString()) + ")", null)
 }
 

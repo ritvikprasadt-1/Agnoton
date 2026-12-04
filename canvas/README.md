@@ -25,3 +25,11 @@ CANVAS_CHROMIUM=/usr/bin/chromium node canvas/tools/mermaid-fixtures.mjs
 ```
 
 The browser test exercises each of the 60 built-in scenes, every primitive, incremental painting, annotations, narration messages and export preparation. It records screenshots and frame timing. The Android smoke test checks the native files and share sheet and records a separate device profile.
+
+## Studio
+
+Open Canvas to explore the pulsar lesson. Drag or pinch the viewport to orbit or zoom. Play to see it rotate. The second chapter lights an observer marker as the beam crosses its line of sight. Search the lesson picker for stellar collapse or Earth. The transcript and chapter list jump to the selected part of a lesson. Returning from Chat restores a bundled lesson’s chapter and playhead within the app navigation session.
+
+Use Draw, Box or Oval to place a vector markup. Move selects and drags a mark. Undo reverts edits in the current app session. Type `plot 1/x from -4 to 4` or `build a 3D cube and sphere` in Chat or New topic to try the offline Director. A 3D view can be exported as GLB, and the still and clip formats capture the live viewport. GLB carries model geometry and materials at the current pose. New text prompts outside the supported offline routes can use the configured Brain Gateway. The local model’s integration contract is ready for its later runtime.
+
+[Build master prompt](../docs/prompts/BUILD_MASTER_PROMPT.md) · [Brain system prompt](../docs/prompts/BRAIN_SYSTEM_PROMPT.md)

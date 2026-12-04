@@ -113,7 +113,10 @@
             "pie",
             "plot",
             "math",
-            "flowchart"
+            "flowchart",
+            "model3d",
+            "diagram",
+            "illustration"
           ]
         },
         "x": {
@@ -222,6 +225,136 @@
               },
               "maxItems": 2,
               "minItems": 2
+            },
+            "yDomain": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "pulsar",
+                    "globe",
+                    "stellar-cutaway",
+                    "horizon",
+                    "custom"
+                  ]
+                },
+                "highlights": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "rotation-axis",
+                      "magnetic-beams",
+                      "observer",
+                      "layers",
+                      "horizon",
+                      "grid"
+                    ]
+                  },
+                  "maxItems": 6,
+                  "minItems": 0
+                },
+                "spin": {
+                  "type": "number",
+                  "minimum": -4,
+                  "maximum": 4
+                },
+                "meshes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "shape": {
+                        "enum": [
+                          "sphere",
+                          "cube",
+                          "cone",
+                          "cylinder",
+                          "torus",
+                          "octahedron"
+                        ]
+                      },
+                      "position": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -12,
+                          "maximum": 12
+                        },
+                        "maxItems": 3,
+                        "minItems": 3
+                      },
+                      "scale": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": 0.05,
+                          "maximum": 5
+                        },
+                        "maxItems": 3,
+                        "minItems": 3
+                      },
+                      "rotation": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -12,
+                          "maximum": 12
+                        },
+                        "maxItems": 3,
+                        "minItems": 3
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      }
+                    },
+                    "required": [
+                      "shape",
+                      "position",
+                      "scale",
+                      "color"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 18,
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "svg": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2600
+            },
+            "palette": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "composition": {
+              "enum": [
+                "nebula",
+                "stellar-layers",
+                "wavefield"
+              ]
             }
           },
           "required": [],

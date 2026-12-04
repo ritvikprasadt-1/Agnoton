@@ -1,6 +1,7 @@
 import { proxyCompletion, readCompletion } from "../spikes/gateway/worker.mjs";
 
 import { lookupPublicTopic, readSceneRequest, validateSceneStream } from "./scene.mjs";
+import { imageProvider, generateImage } from "./illustration.mjs";
 import { scenePrompt } from "./prompts/scene-v1.mjs";
 
 export { SceneCache } from "./scene.mjs";
@@ -164,6 +165,22 @@ async function explain(request, env, key, now, settings) {
   });
 }
 
+async function illustrate(request, env, key, now, settings) {
+  const device = await deviceFromToken(key, request.headers.get("authorization"), now);
+  if (!device) return json({ error: "A current device session is required." }, 401);
+  const url = imageProvider(env);
+  const cost = micros(env.IMAGE_MAX_REPLY_SPEND_MICROS);
+  if (!url || cost === null || cost > settings.dailySpend || (cost > 0 && env.ALLOW_PAID !== "true")) {
+    return json({ error: "The image provider is unavailable." }, 503);
+  }
+  const input = await readSceneRequest(request);
+  if (!input || input.sharePublic) return json({ error: "Invalid illustration request." }, 400);
+  const reserved = await reserve(env, key, request, now, { kind: "image", device, cap: settings.dailySpend, cost });
+  if (!reserved.ok) return json({ error: "Daily energy is used up." }, 429);
+  const image = await generateImage(env, url, input.topic);
+  return image ? json(image) : json({ error: "The image provider did not return a supported image." }, 502);
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -171,7 +188,7 @@ export default {
     if (path === "/v1/config" && request.method === "GET") {
       return json({ available: settings.available, dailyEnergy: DAILY_ENERGY, smart: settings.smart, scenes: settings.available && settings.sceneCost !== null });
     }
-    if (!["/v1/session", "/v1/chat", "/v1/scene"].includes(path)) return json({ error: "Route unavailable." }, 404);
+    if (!["/v1/session", "/v1/chat", "/v1/scene", "/v1/illustration"].includes(path)) return json({ error: "Route unavailable." }, 404);
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
     if (!settings.available) return json({ error: "Gateway setup is pending." }, 503);
 
@@ -180,6 +197,7 @@ export default {
       const now = Math.floor(Date.now() / 1000);
       if (path === "/v1/session") return await issue(request, env, key, now);
       if (path === "/v1/scene") return await explain(request, env, key, now, settings);
+      if (path === "/v1/illustration") return await illustrate(request, env, key, now, settings);
       return await complete(request, env, key, now, settings);
     } catch {
       return json({ error: "Gateway temporarily unavailable." }, 503);

@@ -18,9 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import com.agnoton.app.FoundationViewModel
 import com.agnoton.app.MAX_PROMPT_CHARS
@@ -64,12 +68,14 @@ internal fun ChatScreen(
     model: FoundationViewModel,
     incomingQuestion: String?,
     onQuestionUsed: () -> Unit,
+    onCommand: (ChatCommand) -> Unit,
     onVisualize: (String) -> Unit,
 ) {
     val chat = data.active
     val messages = chat?.messages.orEmpty()
     val currentReply = reply?.takeIf { it.id == chat?.id }
     var draft by rememberSaveable { mutableStateOf("") }
+    var menu by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(incomingQuestion) {
         if (incomingQuestion != null) {
             draft = incomingQuestion
@@ -85,14 +91,21 @@ internal fun ChatScreen(
     Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = AgnotonSize.readingWidth).fillMaxSize()) {
             val local = data.preferences.mode == BrainMode.Private || !data.preferences.allowCloud
-            ChatHeader(if (local) "Local" else "Cloud enabled", data.preferences.reduceMotion, model::newChat)
+            ChatHeader(
+                if (local) "Local" else "Cloud",
+                menu,
+                onMenu = { menu = it },
+                onCommand = onCommand,
+            )
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = AgnotonSpacing.inset),
                 state = list,
                 verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
             ) {
                 if (messages.isEmpty()) {
-                    item { Starter(data.preferences.reduceMotion) { if (reply == null) model.send(it) } }
+                    item {
+                        Starter(data.preferences.reduceMotion, onVisualize) { if (reply == null) model.send(it) }
+                    }
                 }
                 items(messages) { MessageBubble(it) }
                 if (currentReply != null) {
@@ -107,8 +120,7 @@ internal fun ChatScreen(
                 onDraft = { draft = it.take(MAX_PROMPT_CHARS) },
                 busy = reply != null,
                 onSend = {
-                    val topic = visualRequest.matchEntire(draft.trim())?.groupValues?.get(1)
-                    if (topic != null) onVisualize(topic) else model.send(draft)
+                    routeDraft(draft, { menu = true }, onCommand, onVisualize, model::send)
                     draft = ""
                 },
                 onStop = model::stop,
@@ -117,27 +129,70 @@ internal fun ChatScreen(
     }
 }
 
+private fun routeDraft(
+    draft: String,
+    openMenu: () -> Unit,
+    runCommand: (ChatCommand) -> Unit,
+    visualize: (String) -> Unit,
+    chat: (String) -> Unit,
+) {
+    val input = draft.trim()
+    val command = ChatCommand.entries.firstOrNull { it.text == input.lowercase() }
+    val topic = visualRequest.matchEntire(input)?.groupValues?.get(1)
+    when {
+        command == ChatCommand.Menu -> openMenu()
+        command != null -> runCommand(command)
+        topic != null -> visualize(topic)
+        directVisual.containsMatchIn(input) -> visualize(input)
+        else -> chat(draft)
+    }
+}
+
 @Composable
 private fun ChatHeader(
     status: String,
-    reduceMotion: Boolean,
-    onNew: () -> Unit,
+    menuOpen: Boolean,
+    onMenu: (Boolean) -> Unit,
+    onCommand: (ChatCommand) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = AgnotonSpacing.small, end = AgnotonSpacing.inset),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = AgnotonSpacing.small),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
     ) {
-        CoreOrb(Modifier.size(AgnotonSize.orbCompact), reduceMotion = reduceMotion)
-        Text("Agnoton", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        IconButton(onClick = { onCommand(ChatCommand.History) }) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to history")
+        }
+        Text(
+            "Agnoton",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         BrainLabel(status)
-        IconButton(onClick = onNew) { Icon(Icons.Filled.Add, "New chat") }
+        Box {
+            IconButton(onClick = { onMenu(true) }) { Icon(Icons.Filled.MoreVert, "Commands") }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
+                for (command in ChatCommand.entries.filter { it != ChatCommand.Menu }) {
+                    DropdownMenuItem(
+                        text = { Text(command.description) },
+                        trailingIcon = { Text(command.text, style = MaterialTheme.typography.labelMedium) },
+                        onClick = {
+                            onMenu(false)
+                            onCommand(command)
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun Starter(
     reduceMotion: Boolean,
+    onVisualize: (String) -> Unit,
     onPrompt: (String) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -155,6 +210,7 @@ private fun Starter(
                 textAlign = TextAlign.Center,
             )
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small)) {
+                StarterRow("Animate a pulsar in 3D", onVisualize)
                 StarterRow("Calculate 24 × 18", onPrompt)
                 StarterRow("What works offline?", onPrompt)
             }
@@ -322,3 +378,10 @@ private val codeFence = GRAVE_ACCENT.toChar().toString().repeat(FENCE_WIDTH)
 private val languageName = Regex("[A-Za-z0-9_+-]{1,24}")
 
 private val visualRequest = Regex("""(?:explain visually|visualize)\s+(.+)""", RegexOption.IGNORE_CASE)
+
+private val directVisual =
+    Regex(
+        """^(plot|graph|illustrate|paint|animate)\s|\banimated\b|""" +
+            """\b(make|build|generate|render|rotate)\b.*\b(3d|model|illustration)\b""",
+        RegexOption.IGNORE_CASE,
+    )

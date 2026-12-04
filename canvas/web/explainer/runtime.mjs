@@ -2,12 +2,18 @@ import { appendLine, BOARD, createDocument, frame, parseDocument } from "./dsl.m
 import { exampleLines, library } from "./catalog.mjs";
 import { COLOR, el, paint } from "./primitives.mjs";
 import { gif } from "./vendor.mjs";
+import { compilePlan, localPlan, STUDIO_LESSONS } from "./director.mjs";
+import { openViewport } from "./viewport.mjs";
+import { openEditor, shapeAttributes } from "./vector-editor.mjs";
 
 const get = id => document.getElementById(id);
 const board = get("board"), content = get("content"), annotationLayer = get("annotations");
 const chooser = get("library"), caption = get("caption"), hint = get("hint"), seek = get("seek");
 const controls = Object.fromEntries(["prev", "next", "play", "rate", "draw", "sketch", "undo", "share"].map(id => [id, get(id)]));
-const articles = new Map(library.map(item => [item.id, item]));
+const articles = new Map([...STUDIO_LESSONS, ...library].map(item => [item.id, item]));
+const stage = board.parentElement;
+const threeLayer = get("threeLayer"), vectorLayer = get("vectors"), inkLayer = get("inkLayer");
+if (new URLSearchParams(location.search).get("theme") === "light") document.documentElement.dataset.theme = "light";
 const queries = new URLSearchParams(location.search);
 const reduceMotion = queries.get("motion") === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const labels = new Map();
@@ -15,7 +21,10 @@ let book = createDocument(), index = 0, elapsed = 0, last = 0, ticking = false, 
 let activeSpeech = null, activeCamera = null, drawings = new Map(), sketch = false, drawing = false, busy = false;
 let pending = [], plotted = new Map(), exportSequence = 0;
 let view = { x: 0, y: 0, zoom: 1 };
-let track, streamId = 0;
+let track, streamId = 0, localId = "", lastSavedSecond = -1;
+let viewport, modelInstance, generation = 0, editor, editorPromise, brush = "", activeVector;
+let vectors = new Map(), vectorUndo = new Map(), edits = [];
+let artwork = new Map(), imageRequest, imageSequence = 0, restoring = true;
 
 function post(type, value = {}) {
   if (!window.Agnoton) return false;
@@ -26,7 +35,7 @@ function post(type, value = {}) {
 function status(message) { hint.textContent = message; }
 function scene() { return book.scenes[index]; }
 
-for (const item of library) {
+for (const item of articles.values()) {
   const option = document.createElement("option");
   option.value = item.id;
   option.textContent = item.title;
@@ -41,6 +50,7 @@ function customOption(title) {
   option.textContent = title;
   chooser.prepend(option);
   chooser.value = "custom";
+  get("lessonTitle").textContent = title;
 }
 
 function selectSource(scene) {
@@ -64,15 +74,74 @@ function addNode(node) {
   group.setAttribute("aria-label", description);
   if (!old) content.append(group);
   const work = paint(group, node, sketch);
+  if (node.kind === "illustration") {
+    get("imageProvider").hidden = false;
+    const saved = artwork.get(scene()?.id);
+    if (saved) placeImage(group, node, saved);
+  }
   const item = { model: node, group, orbiter: group.querySelector("[data-orbiter]") };
   plotted.set(node.id, item);
   pending.push(work);
+  if (node.kind === "model3d") pending.push(showModel(node.data.model));
+}
+
+function disposeViewport() {
+  generation++;
+  viewport?.dispose();
+  viewport = null; modelInstance = null;
+  threeLayer.hidden = true;
+  stage.removeAttribute("data-has-viewport");
+  get("viewActions").hidden = true;
+  get("modelExport").hidden = true;
+  get("modelHint").hidden = true;
+}
+
+async function showModel(model) {
+  if (modelInstance === model) return;
+  disposeViewport();
+  modelInstance = model;
+  const current = generation;
+  const holder = document.createElement("div");
+  holder.style.cssText = "width:100%;height:100%";
+  threeLayer.replaceChildren(holder);
+  try {
+    const result = await openViewport(holder, model);
+    if (current !== generation) { result.dispose(); return; }
+    viewport = result;
+    threeLayer.hidden = false;
+    stage.setAttribute("data-has-viewport", "");
+    get("viewActions").hidden = false;
+    get("modelExport").hidden = false;
+    get("modelHint").hidden = false;
+    get("modelHint").textContent = model.type === "pulsar"
+      ? "Drag to orbit · Pinch to zoom · Rotation shown in slow motion"
+      : "Drag to orbit · Pinch to zoom";
+    appliedFrame(elapsed);
+  } catch {
+    if (current !== generation) return;
+    get("modelHint").hidden = false;
+    get("modelHint").textContent = "3D is unavailable on this device. Showing the 2D preview.";
+  }
+}
+
+function checkpoint() {
+  if (restoring || !localId || !scene()) return;
+  const second = Math.floor(elapsed / 1000);
+  if (second === lastSavedSecond) return;
+  lastSavedSecond = second;
+  post("checkpoint", { lesson: localId, chapter: index, elapsed: Math.round(elapsed) });
 }
 
 function appliedFrame(time) {
   const current = scene();
   if (!current) return null;
   const position = frame(current, reduceMotion ? current.durationMs : time);
+  if (viewport) {
+    viewport.at(reduceMotion ? 0 : time);
+    const pulse = viewport.canvas.dataset.pulse;
+    const badge = pulse === "true" ? "Pulse detected" : pulse === "false" ? "Earth observer" : "3D model";
+    if (get("viewBadge").textContent !== badge) get("viewBadge").textContent = badge;
+  }
   const focusedId = ticking ? frameSpeech(time)?.highlight : undefined;
   for (const { model, group, orbiter } of plotted.values()) {
     const values = position.values.get(model.id) || {};
@@ -109,16 +178,22 @@ function syncCaption(time, speak = false) {
 
 function updateView() {
   board.setAttribute("viewBox", [view.x, view.y, BOARD.width / view.zoom, BOARD.height / view.zoom].join(" "));
+  editor?.view(view);
 }
 
 function renderScene() {
   const current = scene();
   if (!current) return;
+  disposeViewport();
+  get("imageProvider").hidden = true;
   plotted = new Map(); labels.clear(); pending = [];
+  setBrush("");
   content.replaceChildren(); annotationLayer.replaceChildren();
   for (const node of current.nodes.values()) addNode(node);
   for (const item of drawings.get(current.id) ?? []) annotationLayer.append(item);
+  redrawVectors();
   get("chapter").textContent = current.title;
+  get("featured").textContent = localId === "pulsar" ? (index === 0 ? "See a pulse" : "Replay pulsar") : "Pulsar in 3D";
   get("position").textContent = (index + 1) + " / " + book.scenes.length;
   seek.max = current.durationMs;
   controls.prev.disabled = index === 0;
@@ -142,6 +217,8 @@ function show(number, keepPlaying = false) {
   pause();
   index = number; elapsed = 0; seek.value = "0";
   renderScene();
+  lastSavedSecond = -1;
+  checkpoint();
   if (keepPlaying) play();
 }
 
@@ -160,14 +237,20 @@ function tick(now) {
   last = now; seek.value = String(elapsed);
   appliedFrame(elapsed);
   syncCaption(elapsed, true);
+  checkpoint();
   if (elapsed < scene().durationMs) requestAnimationFrame(tick);
   else if (index + 1 < book.scenes.length) show(index + 1, true);
   else { pause(); appliedFrame(elapsed); }
 }
 
 function selectExample(item, notify = true) {
-  book = parseDocument(exampleLines(item)); drawings = new Map(); status("");
-  chooser.value = item.id;
+  book = item.scenes ? compilePlan(item) : parseDocument(exampleLines(item));
+  drawings = new Map(); vectors = new Map(); vectorUndo = new Map(); edits = []; artwork = new Map(); imageRequest = null; status("");
+  localId = articles.has(item.id) ? item.id : "";
+  if (localId) {
+    chooser.value = item.id;
+    get("lessonTitle").textContent = item.title;
+  } else customOption(item.title);
   show(0);
   if (notify) post("localSelected");
 }
@@ -210,6 +293,73 @@ function addAnnotation(item) {
   return true;
 }
 
+function redrawVectors() {
+  const items = vectors.get(scene()?.id) ?? [];
+  vectorLayer.replaceChildren(...items.map(item => {
+    const [tag, attributes] = shapeAttributes(item);
+    return el(tag, attributes);
+  }));
+  if (brush) editor?.draw(items, activeVector?.index);
+}
+
+function setBrush(next) {
+  brush = next;
+  const buttons = { draw: "pen", rectTool: "rect", ellipseTool: "ellipse", selectTool: "move" };
+  for (const [id, tool] of Object.entries(buttons)) get(id).ariaPressed = String(tool === brush);
+  stage.toggleAttribute("data-editing", Boolean(brush));
+  if (brush && !editorPromise) {
+    editorPromise = openEditor(inkLayer).then(result => {
+      editor = result;
+      editor.view(view);
+      redrawVectors();
+    }).catch(() => { editorPromise = null; setBrush(""); status("The vector tools are unavailable."); });
+  }
+  redrawVectors();
+}
+
+function revise() {
+  const id = scene().id;
+  const items = vectors.get(id) ?? [];
+  const undo = vectorUndo.get(id) ?? [];
+  undo.push(structuredClone(items));
+  if (undo.length > 24) undo.shift();
+  vectorUndo.set(id, undo);
+  edits.push(id);
+  if (edits.length > 60) edits.shift();
+  vectors.set(id, items);
+  return items;
+}
+
+function beginVector(event, point) {
+  if (brush === "move") {
+    const index = editor?.hit(event);
+    if (index === undefined) return;
+    const item = revise()[index];
+    activeVector = { item, index, start: point, x: item.x, y: item.y };
+  } else {
+    if ((vectors.get(scene().id)?.length ?? 0) >= 70) return;
+    const items = revise();
+    const item = brush === "pen" ? { kind: brush, x: 0, y: 0, points: [point.x, point.y, point.x + 1, point.y] } :
+      { kind: brush, x: point.x, y: point.y, w: 4, h: 4 };
+    items.push(item);
+    activeVector = { item, start: point, index: items.length - 1 };
+  }
+  redrawVectors();
+}
+
+function extendVector(point) {
+  const { item, start, x, y } = activeVector;
+  if (brush === "move") {
+    item.x = x + point.x - start.x; item.y = y + point.y - start.y;
+  } else if (brush === "pen") {
+    if (item.points.length <= 480) item.points.push(point.x, point.y);
+  } else {
+    item.x = Math.min(start.x, point.x); item.y = Math.min(start.y, point.y);
+    item.w = Math.max(4, Math.abs(point.x - start.x)); item.h = Math.max(4, Math.abs(point.y - start.y));
+  }
+  redrawVectors();
+}
+
 const pointers = new Map();
 let pinch = null;
 function scaleAt(point, factor) {
@@ -226,13 +376,9 @@ board.addEventListener("pointerdown", event => {
   const point = coords(event);
   pointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
   board.setPointerCapture(event.pointerId);
-  if (pointers.size > 1) { track = null; pinch = null; return; }
+  if (pointers.size > 1) { track = null; pinch = null; activeVector = null; return; }
   track = { point, x: event.clientX, y: event.clientY, moved: false, target: event.target.closest("[data-id]")?.dataset.id };
-  if (drawing) {
-    const ink = el("path", { d: "M" + point.x + "," + point.y, fill: "none", stroke: COLOR.gold,
-      "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round" });
-    if (addAnnotation(ink)) { track.ink = ink; track.points = 1; }
-  }
+  if (brush) beginVector(event, point);
 });
 
 board.addEventListener("pointermove", event => {
@@ -250,9 +396,8 @@ board.addEventListener("pointermove", event => {
   if (movement < 2) return;
   track.moved = true;
   const point = coords(event);
-  if (track.ink && track.points++ <= 350) {
-    track.ink.setAttribute("d", track.ink.getAttribute("d") + " L" + point.x.toFixed(1) + "," + point.y.toFixed(1));
-  } else if (!drawing) {
+  if (activeVector) extendVector(point);
+  else if (!brush) {
     view.x += track.point.x - point.x;
     view.y += track.point.y - point.y;
     updateView();
@@ -261,8 +406,9 @@ board.addEventListener("pointermove", event => {
 });
 
 function release(event) {
-  if (track && !track.moved && !drawing && event.type === "pointerup" && track.target) ask(track.target);
-  track = null; pinch = null; pointers.delete(event.pointerId);
+  if (track && !track.moved && !brush && event.type === "pointerup" && track.target) ask(track.target);
+  track = null; pinch = null; activeVector = null; pointers.delete(event.pointerId);
+  redrawVectors();
 }
 board.addEventListener("pointerup", release);
 board.addEventListener("pointercancel", release);
@@ -272,12 +418,13 @@ board.addEventListener("keydown", event => {
   if (id && ["Enter", " "].includes(event.key)) { event.preventDefault(); ask(id); }
 });
 
-function svgText(time = elapsed) {
+function svgText(time = elapsed, rasterOverlay = false) {
   appliedFrame(time);
   const copy = board.cloneNode(true);
   copy.setAttribute("viewBox", "0 0 960 540"); copy.setAttribute("width", BOARD.width); copy.setAttribute("height", BOARD.height);
-  const bg = el("rect", { width: BOARD.width, height: BOARD.height, fill: "#081410" });
-  copy.prepend(bg);
+  const bg = el("rect", { width: BOARD.width, height: BOARD.height, fill: "#15182e" });
+  if (rasterOverlay && viewport && !brush) copy.querySelectorAll("[data-model]").forEach(node => node.remove());
+  else copy.prepend(bg);
   copy.querySelectorAll("foreignObject").forEach(node => node.remove());
   copy.querySelectorAll("[data-math-fallback]").forEach(node => node.removeAttribute("visibility"));
   return new XMLSerializer().serializeToString(copy);
@@ -291,7 +438,12 @@ async function raster(svg, w = BOARD.width, h = BOARD.height) {
     await image.decode();
     const bitmap = document.createElement("canvas");
     bitmap.width = w; bitmap.height = h;
-    bitmap.getContext("2d").drawImage(image, 0, 0, w, h);
+    const ctx = bitmap.getContext("2d");
+    if (viewport && !brush) {
+      ctx.fillStyle = "#15182e"; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(viewport.canvas, 0, 0, w, h);
+    }
+    ctx.drawImage(image, 0, 0, w, h);
     return bitmap;
   } finally {
     URL.revokeObjectURL(url);
@@ -313,7 +465,7 @@ async function exportMedia(kind) {
     throw new Error("MP4 is available from Android.");
   }
   for (let i = 0; i < count; i++) {
-    const image = await raster(svgText(i * 1000 / fps), w, h);
+    const image = await raster(svgText(i * 1000 / fps, true), w, h);
     if (encoder) {
       const { data } = image.getContext("2d").getImageData(0, 0, w, h);
       const palette = quantize(data, 64);
@@ -333,9 +485,12 @@ async function exportScene(kind) {
   try {
     await Promise.allSettled(pending);
     let encoded;
-    if (kind === "SVG") encoded = encodeBytes(new TextEncoder().encode(svgText()));
+    if (kind === "GLB") {
+      if (!viewport) throw new Error("No 3D model");
+      encoded = encodeBytes(new Uint8Array(await viewport.export()));
+    } else if (kind === "SVG") encoded = encodeBytes(new TextEncoder().encode(svgText()));
     else if (kind === "GIF" || kind === "MP4") encoded = await exportMedia(kind);
-    else encoded = (await raster(svgText())).toDataURL("image/png").split(",")[1];
+    else encoded = (await raster(svgText(elapsed, true))).toDataURL("image/png").split(",")[1];
     if (encoded && !post("export", { format: kind, data: encoded, title: scene().title })) {
       const link = document.createElement("a");
       link.download = "agnoton-scene." + kind.toLowerCase();
@@ -382,13 +537,50 @@ controls.rate.onclick = () => {
   rate = rate === 1 ? .75 : 1; controls.rate.textContent = rate === 1 ? "1×" : "0.75×"; controls.rate.ariaPressed = rate !== 1;
   if (ticking) { post("pause"); activeSpeech = null; syncCaption(elapsed, true); }
 };
-seek.oninput = () => { if (!busy) { pause(); elapsed = Number(seek.value); syncCaption(elapsed); appliedFrame(elapsed); } };
-get("fit").onclick = () => { view = { x: 0, y: 0, zoom: 1 }; updateView(); };
+seek.oninput = () => { if (!busy) { pause(); elapsed = Number(seek.value); syncCaption(elapsed); appliedFrame(elapsed); checkpoint(); } };
+get("fit").onclick = () => { viewport?.reset(); view = { x: 0, y: 0, zoom: 1 }; updateView(); };
 get("zoomIn").onclick = () => scaleAt({ x: view.x + BOARD.width / 2 / view.zoom, y: view.y + BOARD.height / 2 / view.zoom }, 1.3);
 get("zoomOut").onclick = () => scaleAt({ x: view.x + BOARD.width / 2 / view.zoom, y: view.y + BOARD.height / 2 / view.zoom }, 1 / 1.3);
-controls.draw.onclick = () => { drawing = !drawing; controls.draw.ariaPressed = drawing; status(drawing ? "Draw on the canvas with your finger." : ""); };
+for (const [id, tool] of Object.entries({ draw: "pen", rectTool: "rect", ellipseTool: "ellipse", selectTool: "move" })) {
+  get(id).onclick = () => { if (scene() && !busy) setBrush(brush === tool ? "" : tool); };
+}
+get("rotateLeft").onclick = () => viewport?.rotate(.28);
+get("rotateRight").onclick = () => viewport?.rotate(-.28);
+get("modelExport").onclick = () => { void exportScene("GLB"); };
+get("imageProvider").onclick = () => {
+  const model = [...plotted.values()].find(item => item.model.kind === "illustration")?.model;
+  if (!model || !scene()) return;
+  imageRequest = { id: "art-" + (++imageSequence), scene: scene().id, node: model.id };
+  if (!post("illustrate", { brief: model.label ?? "Original abstract scientific illustration", id: imageRequest.id })) {
+    status("An image provider is available through the Android gateway.");
+  }
+};
+
+function placeImage(group, model, image) {
+  group.querySelector("[data-illustration]")?.remove();
+  group.append(el("image", { width: model.w, height: model.h, preserveAspectRatio: "xMidYMid slice",
+    href: "data:" + image.mime + ";base64," + image.base64, "data-illustration": "" }));
+}
+
+function applyIllustration(message) {
+  if (!imageRequest || imageRequest.id !== message.id ||
+      !["image/png", "image/jpeg"].includes(message.mime) ||
+      typeof message.base64 !== "string" || message.base64.length > 640000 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(message.base64)) return;
+  artwork.set(imageRequest.scene, message);
+  const item = plotted.get(imageRequest.node);
+  if (scene()?.id === imageRequest.scene && item) placeImage(item.group, item.model, message);
+  imageRequest = null;
+}
 controls.sketch.onclick = () => { sketch = !sketch; controls.sketch.ariaPressed = sketch; renderScene(); };
-controls.undo.onclick = () => { if (scene()) drawings.get(scene().id)?.pop()?.remove(); };
+controls.undo.onclick = () => {
+  if (!scene()) return;
+  const id = scene().id, latest = edits.lastIndexOf(id);
+  const undo = vectorUndo.get(id);
+  if (latest >= 0 && undo?.length) {
+    edits.splice(latest, 1); vectors.set(id, undo.pop()); redrawVectors();
+  } else drawings.get(id)?.pop()?.remove();
+};
 get("note").onclick = () => { if (scene()) get("noteDialog").showModal(); };
 get("noteDialog").addEventListener("close", () => {
   const text = get("noteValue").value.trim();
@@ -406,17 +598,71 @@ get("quiz").onclick = () => {
 get("reveal").onclick = () => { get("question").textContent = scene()?.narration.map(segment => segment.text).join(" ") ?? ""; };
 controls.share.onclick = () => { void exportScene(get("format").value); };
 
+function renderLibrary() {
+  const query = get("librarySearch").value.trim().toLowerCase();
+  const results = [...articles.values()].filter(item => item.title.toLowerCase().includes(query));
+  get("libraryEntries").replaceChildren(...results.map(item => {
+    const button = document.createElement("button");
+    button.dataset.libraryId = item.id;
+    button.textContent = item.title;
+    button.classList.toggle("active", chooser.value === item.id);
+    button.onclick = () => { if (!busy) { get("libraryDialog").close(); selectExample(item); } };
+    return button;
+  }));
+  if (!results.length) get("libraryEntries").textContent = "No lessons match your search.";
+}
+get("libraryButton").onclick = () => { renderLibrary(); get("libraryDialog").showModal(); };
+get("librarySearch").oninput = renderLibrary;
+get("featured").onclick = () => {
+  if (busy) return;
+  if (localId === "pulsar") show(index === 0 ? 1 : 0);
+  else selectExample(STUDIO_LESSONS[0]);
+};
+function openChapters(transcript) {
+  get("chapterDialogTitle").textContent = transcript ? "Transcript" : "Chapters";
+  get("chapterEntries").replaceChildren(...book.scenes.map((entry, i) => {
+    const button = document.createElement("button");
+    const title = document.createElement("strong"); title.textContent = entry.title;
+    button.append(title);
+    if (transcript) {
+      const words = document.createElement("small"); words.textContent = entry.narration.map(piece => piece.text).join(" ");
+      button.append(words);
+    }
+    button.classList.toggle("active", i === index);
+    button.onclick = () => { if (!busy) { get("chapterDialog").close(); show(i); } };
+    return button;
+  }));
+  get("chapterDialog").showModal();
+}
+get("chapters").onclick = () => openChapters(false);
+get("transcript").onclick = () => openChapters(true);
+
 window.CanvasHost = {
   request(raw) {
     const message = JSON.parse(raw);
     if (message.type === "topic") {
       const clean = value => value.toLowerCase().replace(/^explain\s+/u, "").replace(/[?!.\s]+$/u, "").trim();
       const target = clean(message.topic);
-      const match = library.find(item => [item.id, item.prompt, item.title].some(label => clean(label) === target));
-      if (match) selectExample(match);
-      else post("generate", { topic: message.topic, sharePublic: message.sharePublic === true });
+      const match = [...articles.values()].find(item => [item.id, item.prompt, item.title].some(label => label && clean(label) === target));
+      try {
+        const plan = match ?? localPlan(message.topic);
+        if (plan) selectExample(plan);
+        else post("generate", { topic: message.topic, sharePublic: message.sharePublic === true });
+      } catch { status("Check the equation, range, or visual description."); }
+    } else if (message.type === "plan") {
+      try { selectExample(message.plan); } catch { status("This visual plan could not be validated."); }
+    } else if (message.type === "restore") {
+      const lesson = articles.get(message.lesson);
+      if (!lesson || !Number.isInteger(message.chapter)) return;
+      if (chooser.value !== lesson.id) selectExample(lesson, false);
+      if (!book.scenes[message.chapter]) return;
+      show(message.chapter);
+      elapsed = Math.max(0, Math.min(scene().durationMs, Number(message.elapsed) || 0));
+      seek.value = String(elapsed);
+      activeSpeech = null; syncCaption(elapsed); appliedFrame(elapsed); checkpoint();
     } else if (message.type === "begin") {
-      pause(); index = 0; elapsed = 0; book = createDocument(); drawings = new Map();
+      pause(); disposeViewport(); setBrush(""); index = 0; elapsed = 0; book = createDocument(); drawings = new Map();
+      vectors = new Map(); vectorUndo = new Map(); edits = []; artwork = new Map(); imageRequest = null; localId = ""; vectorLayer.replaceChildren();
       streamId = message.id ?? 0;
       plotted.clear(); labels.clear();
       content.replaceChildren(); annotationLayer.replaceChildren();
@@ -424,6 +670,8 @@ window.CanvasHost = {
       customOption(message.topic); status("Building the first scene…");
     } else if (message.type === "line") {
       if (!append(message.line)) post("invalidScene", { id: streamId });
+    } else if (message.type === "illustrationResult") {
+      applyIllustration(message);
     } else if (message.type === "status") {
       status(message.text);
     } else if (message.type === "range" && ticking && activeSpeech) {
@@ -444,5 +692,6 @@ if (queries.get("profile") === "1") {
   get("sources").after(button);
 }
 
-selectExample(library[0], false);
+selectExample(STUDIO_LESSONS[0], false);
+restoring = false;
 post("ready");

@@ -52,3 +52,7 @@ spikes/gateway/node_modules/.bin/wrangler deploy --dry-run --config gateway/wran
 The checked-in configuration leaves the Worker without a public development subdomain. Set up an authorized HTTPS route in the Cloudflare account before deploying, and check both secret bindings and spend reservations before accepting traffic.
 
 [Workers deployment](https://developers.cloudflare.com/workers/wrangler/commands/#deploy) · [SQLite Durable Objects on the Free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+
+## Optional image model
+
+Studio sends `POST /v1/illustration` with the signed session bearer token and `{"topic":"image brief","sharePublic":false}` after a user taps **Generate with image model**. Set `IMAGE_PROVIDER_URL` to the provider’s HTTPS image generation endpoint, set `IMAGE_PROVIDER_MODEL` and `IMAGE_MAX_REPLY_SPEND_MICROS`, and store `IMAGE_PROVIDER_KEY` as a Worker secret. Set `IMAGE_PROVIDER_SIZE` if the provider requires a size other than `512x512`. The adapter expects PNG or JPEG base64 in the first `data[].b64_json` field. It returns a bounded payload and charges the signed device quota and configured daily budget. Offline procedural artwork remains available when image generation is unavailable.

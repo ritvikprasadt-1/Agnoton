@@ -61,7 +61,32 @@ async function closeChooser() {
     "visible canvas after sharing");
 }
 try {
-  await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'Gravity bends the path'"), "initial offline scene");
+  await until(() => evaluate("!!window.CanvasHost"), "Canvas runtime");
+  assert.equal(await evaluate("new URLSearchParams(location.search).get('motion')"), "default");
+  assert.equal(await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"), false,
+    "the WebView must allow motion for the pulsar animation check");
+  await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'A lighthouse in space'"), "offline pulsar lesson");
+  const angleExpression = "document.querySelector('[data-has-viewport] #threeLayer canvas')?.dataset.angle";
+  const renderer = await until(() => evaluate(`(() => {
+    const angle = ${angleExpression};
+    if (angle !== undefined) return { angle };
+    const hint = document.querySelector('#modelHint');
+    if (!hint.hidden && hint.textContent.startsWith('3D is unavailable')) return { fallback: true };
+    return null;
+  })()`), "active 3D viewport or WebGL fallback", 25_000);
+  if (!renderer.fallback) {
+    await evaluate("document.querySelector('#play').click()");
+    await until(() => evaluate(`(() => {
+      const angle = ${angleExpression};
+      return angle !== undefined && angle !== ${JSON.stringify(renderer.angle)};
+    })()`), "3D model animation");
+    console.log("Android WebView rendered an animated Three.js pulsar.");
+  } else {
+    console.log("Android WebView displayed the bundled 2D fallback for the pulsar.");
+  }
+  await writeFile(evidence + "/studio-pulsar.png", adb("exec-out", "screencap", "-p"));
+  await host({ type: "topic", topic: "How satellites stay in orbit" });
+  await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'Gravity bends the path'"), "offline orbit lesson");
   await writeFile(evidence + "/play-canvas.png", adb("exec-out", "screencap", "-p"));
   assert.ok(await evaluate("document.querySelector('#content > g') !== null"));
   await evaluate("document.querySelector('#next').click()");

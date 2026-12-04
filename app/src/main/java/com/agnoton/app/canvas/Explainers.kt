@@ -25,12 +25,19 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+internal data class IllustrationResult(
+    val id: String,
+    val base64: String,
+    val mime: String,
+)
+
 internal data class ExplainerState(
     val id: Int = 0,
     val topic: String = "",
     val lines: List<String> = emptyList(),
     val loading: Boolean = false,
     val message: String = "",
+    val illustration: IllustrationResult? = null,
 )
 
 internal class Explainers(
@@ -41,6 +48,7 @@ internal class Explainers(
     private val mutable = MutableStateFlow(ExplainerState())
     val state = mutable.asStateFlow()
     private var task: Job? = null
+    private var imageTask: Job? = null
     private var sequence = 0
     private var validation = CompletableDeferred<Unit>()
 
@@ -51,6 +59,7 @@ internal class Explainers(
         val clean = topic.trim().take(TOPIC_LIMIT)
         if (clean.isBlank()) return
         task?.cancel()
+        imageTask?.cancel()
         val id = ++sequence
         validation = CompletableDeferred()
         task =
@@ -69,8 +78,44 @@ internal class Explainers(
             }
     }
 
+    fun illustrate(
+        brief: String,
+        id: String,
+    ) {
+        val clean = brief.trim().take(TOPIC_LIMIT)
+        if (clean.isEmpty() || !id.matches(Regex("[a-zA-Z0-9-]{1,40}")) || imageTask?.isActive == true) return
+        imageTask =
+            scope.launch {
+                val data = store.data.first()
+                val url = effectiveGateway(data.preferences)
+                if (!data.preferences.allowCloud || data.preferences.mode == BrainMode.Private || url.isBlank()) {
+                    mutable.value = mutable.value.copy(message = "Enable cloud in Settings to use an image provider.")
+                    return@launch
+                }
+                mutable.value = mutable.value.copy(message = "Generating the image…")
+                try {
+                    val existing = data.session?.takeIf { it.gateway == url && it.expiresAt > nowSeconds() }
+                    val session = existing ?: openSession(url)
+                    val image = gateway.illustration(session, clean)
+                    mutable.value =
+                        mutable.value.copy(
+                            message = "",
+                            illustration = IllustrationResult(id, image.base64, image.mime),
+                        )
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    mutable.value =
+                        mutable.value.copy(
+                            message = "Image generation is unavailable. The local artwork is still ready.",
+                        )
+                }
+            }
+    }
+
     fun selectLocal() {
         task?.cancel()
+        imageTask?.cancel()
         mutable.value = ExplainerState()
     }
 

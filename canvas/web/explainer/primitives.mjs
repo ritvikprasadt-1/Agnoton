@@ -1,7 +1,9 @@
+import { axisTicks, plotSamples } from "./plot.mjs";
+import { safeDiagram, illustrate } from "./visual-art.mjs";
 import { arithmetic, math, strokes } from "./vendor.mjs";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
-export const COLOR = { accent: "#86f5b4", text: "#e9f8ef", muted: "#a1b9a9", panel: "#0b1914", grid: "#213d30", gold: "#f3c778" };
+export const COLOR = { accent: "#8df5cf", text: "#f4f4ff", muted: "#bbc1e2", panel: "#191f37", grid: "#43506d", gold: "#ffca9e" };
 
 export function el(tag, props = {}, content) {
   const element = document.createElementNS(SVG_NS, tag);
@@ -203,13 +205,35 @@ async function compileExpression(formula, allowVariable) {
   return ast.compile();
 }
 
-export async function sampleFunction(formula, domain, count = 81) {
-  const code = await compileExpression(formula, true);
-  return Array.from({ length: count }, (_, i) => {
-    const x = domain[0] + (domain[1] - domain[0]) * i / Math.max(1, count - 1);
-    const y = code.evaluate({ x });
-    return Number.isFinite(y) && Math.abs(y) <= 10_000 ? y : null;
-  });
+let plotSequence = 0;
+async function drawPlot(group, node, ink) {
+  const [xmin, xmax] = node.data.domain ?? [-5, 5];
+  const code = await compileExpression(node.data.formula, true);
+  const { yRange, segments } = plotSamples(x => code.evaluate({ x }), [xmin, xmax], node.data.yDomain);
+  const [ymin, ymax] = yRange;
+  const x0 = node.w * .1, x1 = node.w * .94, y0 = node.h * .12, y1 = node.h * .80;
+  const fx = x => x0 + (x - xmin) / (xmax - xmin) * (x1 - x0);
+  const fy = y => y1 - (y - ymin) / (ymax - ymin) * (y1 - y0);
+  group.append(el("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 5, fill: "#191f37" }));
+  const font = Math.min(24, node.w * .037, node.h * .073);
+  for (const tick of axisTicks([xmin, xmax])) {
+    const x = fx(tick);
+    group.append(path("M" + x + " " + y0 + " V" + y1, tick === 0 ? COLOR.muted : COLOR.grid, { "stroke-width": 2 }),
+      label(String(tick), x, y1 + font * .9, font, { fill: COLOR.muted }));
+  }
+  for (const tick of axisTicks(yRange)) {
+    const y = fy(tick);
+    group.append(path("M" + x0 + " " + y + " H" + x1, tick === 0 ? COLOR.muted : COLOR.grid, { "stroke-width": 2 }),
+      label(String(tick), x0 - 7, y, font, { "text-anchor": "end", fill: COLOR.muted }));
+  }
+  const clipId = "plot-" + (++plotSequence);
+  const defs = el("defs"), clip = el("clipPath", { id: clipId });
+  clip.append(el("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }));
+  defs.append(clip); group.append(defs);
+  const curve = segments.map(segment => "M" + segment.map(point =>
+    fx(point.x).toFixed(2) + " " + fy(point.y).toFixed(2)).join(" L")).join(" ");
+  group.append(path(curve, ink, { "clip-path": "url(#" + clipId + ")", "data-curve": "" }),
+    label("y = " + node.data.formula, node.w * .52, node.h * .95, font, { fill: COLOR.text }));
 }
 
 async function computedMath(group, node, ink) {
@@ -301,20 +325,7 @@ function addRich(group, node, ink) {
     return Promise.all([typeset, computedMath(group, node, ink)]);
   }
   if (node.kind === "plot") {
-    return sampleFunction(node.data.formula, node.data.domain || [-5, 5]).then(values => {
-      const pad = 28, lo = Math.min(0, ...values.filter(v => v !== null)), hi = Math.max(lo + 1, ...values.filter(v => v !== null));
-      const atY = value => node.h - pad - (value - lo) / (hi - lo) * (node.h - pad * 2);
-      group.append(path("M" + pad + " " + pad + " V" + atY(lo) + " H" + (node.w - pad), COLOR.grid),
-        path("M" + pad + " " + atY(0) + " H" + (node.w - pad), COLOR.grid));
-      let connected = false;
-      const curve = values.map((value, i) => {
-        if (value === null) { connected = false; return ""; }
-        const start = connected ? "L" : "M";
-        connected = true;
-        return start + (pad + i * (node.w - 2 * pad) / (values.length - 1)) + "," + atY(value);
-      }).join(" ");
-      group.append(path(curve, ink), label(node.data.formula, node.w / 2, node.h - 12, 20, { fill: COLOR.muted }));
-    }).catch(() => writeLines(group, "Plot expression unavailable", node.w, node.h));
+    return drawPlot(group, node, ink).catch(() => writeLines(group, "Plot expression unavailable", node.w, node.h));
   }
   if (node.kind === "flowchart") return addFlow(group, node, ink);
   return Promise.resolve();
@@ -322,7 +333,17 @@ function addRich(group, node, ink) {
 
 export function paint(group, node, sketch = false) {
   const { kind, w, h, label: text, data = {} } = node, ink = node.color || COLOR.accent;
-  if (kind in shapes) {
+  if (kind === "diagram") {
+    try { group.append(safeDiagram(data.svg, w, h)); }
+    catch { writeLines(group, "Diagram unavailable", w, h); }
+  } else if (kind === "illustration") {
+    illustrate(group, node, el);
+  } else if (kind === "model3d") {
+    group.dataset.model = "true";
+    illustrate(group, { ...node, data: { composition: "nebula" } }, el);
+    orbit(group, w, h, ink, data.model.type === "pulsar", []);
+    group.append(label("3D scene preview", w / 2, h * .9, 24));
+  } else if (kind in shapes) {
     group.append(shapes[kind](w, h, ink));
     if (text) writeLines(group, text, w, h);
     if (sketch && ["rect","pill","circle","ellipse"].includes(kind)) {

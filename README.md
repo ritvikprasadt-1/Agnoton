@@ -40,3 +40,9 @@ flowchart LR
   Worker --> Backup[Backup completion provider]
   Worker --> Budget[Daily budget Durable Object]
 ```
+
+## Studio preview
+
+Use the Studio build on Android to try a rotatable pulsar lesson, 3D GLB export, plotted functions, searchable chapters and vector markup. The Studio test APK installs alongside the previous preview. Open the three-dot menu in Chat for commands, or tap the back arrow for history.
+
+[Build master prompt](docs/prompts/BUILD_MASTER_PROMPT.md) · [Brain system prompt](docs/prompts/BRAIN_SYSTEM_PROMPT.md) · [Studio CI](https://github.com/ritvikprasadt-1/Agnoton/actions/workflows/phase-zero.yml?query=branch%3Astudio)

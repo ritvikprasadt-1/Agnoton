@@ -12,16 +12,27 @@
 <body>
   <main aria-label="Visual explainer">
     <div class="library">
-      <label for="library">Explainer</label>
-      <select id="library"></select>
+      <select hidden id="library" aria-label="Lesson"></select>
+      <button id="libraryButton" aria-haspopup="dialog"><span id="lessonTitle"></span><span class="chevron" aria-hidden="true">⌄</span></button>
+      <button id="chapters" aria-label="Chapters">Chapters</button>
     </div>
     <div class="stage">
       <svg id="board" viewBox="0 0 960 540" role="group" aria-label="Interactive visual canvas">
         <title>Visual canvas</title>
         <g id="content"></g>
         <g id="annotations"></g>
+        <g id="vectors"></g>
       </svg>
-      <button class="fit" id="fit" title="Fit canvas">Fit</button>
+      <div id="threeLayer" hidden></div>
+      <div id="inkLayer"></div>
+      <div id="viewActions" hidden>
+        <span id="viewBadge">3D model</span>
+        <div class="viewButtons">
+          <button id="rotateLeft" aria-label="Rotate model left">↶</button>
+          <button id="rotateRight" aria-label="Rotate model right">↷</button>
+        </div>
+      </div>
+      <button class="fit" id="fit" title="Reset view">Fit</button>
     </div>
     <section class="captions" aria-label="Scene narration">
       <div class="scene-heading">
@@ -29,6 +40,7 @@
         <span id="position"></span>
       </div>
       <p id="caption"></p>
+      <p id="modelHint" hidden></p>
       <p id="hint" role="status" aria-live="polite"></p>
     </section>
     <div class="transport" aria-label="Playback controls">
@@ -40,10 +52,17 @@
     </div>
     <label class="sr-only" for="seek">Scene playback position</label>
     <input id="seek" type="range" min="0" value="0" step="50">
+    <div class="lesson-actions">
+      <button id="featured">Pulsar in 3D</button>
+      <button id="transcript" aria-haspopup="dialog">Transcript</button>
+    </div>
     <details>
       <summary>Canvas tools</summary>
       <div class="tools">
         <button id="draw" aria-pressed="false">Draw</button>
+        <button id="rectTool" aria-pressed="false">Box</button>
+        <button id="ellipseTool" aria-pressed="false">Oval</button>
+        <button id="selectTool" aria-pressed="false">Move</button>
         <button id="note">Add note</button>
         <button id="undo">Undo</button>
         <button id="sketch" aria-pressed="false">Sketch</button>
@@ -58,10 +77,22 @@
         <label for="format">Export</label>
         <select id="format"><option>PNG</option><option>SVG</option><option>PDF</option><option>GIF</option><option>MP4</option></select>
         <button id="share">Share</button>
+        <button id="modelExport" hidden>Share 3D model · GLB</button>
+        <button id="imageProvider" hidden>Generate with image model</button>
       </div>
     </details>
     <div id="sources" aria-label="Sources"></div>
   </main>
+  <dialog id="libraryDialog" aria-label="Lesson library">
+    <div class="dialog-title"><strong>Lesson library</strong><form method="dialog"><button aria-label="Close library">×</button></form></div>
+    <label class="sr-only" for="librarySearch">Search lessons</label>
+    <input id="librarySearch" type="search" placeholder="Search lessons" autocomplete="off" />
+    <div id="libraryEntries" class="dialog-list"></div>
+  </dialog>
+  <dialog id="chapterDialog" aria-label="Chapters and transcript">
+    <div class="dialog-title"><strong id="chapterDialogTitle">Chapters</strong><form method="dialog"><button aria-label="Close chapters">×</button></form></div>
+    <div id="chapterEntries" class="dialog-list"></div>
+  </dialog>
   <dialog id="noteDialog">
     <form method="dialog">
       <label for="noteValue">Canvas note</label>

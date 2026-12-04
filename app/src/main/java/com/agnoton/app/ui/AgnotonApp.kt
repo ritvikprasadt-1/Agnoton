@@ -1,5 +1,6 @@
 package com.agnoton.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,23 +188,13 @@ private fun Workspace(
     val route = backStack?.destination?.route ?: Tab.Chat.route
     var question by rememberSaveable { mutableStateOf<String?>(null) }
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = route == Tab.Chat.route && state.active?.messages?.isNotEmpty() == true) {
+        nav.open(Tab.History)
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(messages) },
-        bottomBar = {
-            if (route != DOCTOR) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    for (tab in Tab.entries) {
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = { nav.open(tab) },
-                            icon = { Icon(tab.icon, null) },
-                            label = { Text(tab.label) },
-                        )
-                    }
-                }
-            }
-        },
+        bottomBar = { if (route != DOCTOR) WorkspaceBar(route, nav::open) },
     ) { padding ->
         NavHost(
             nav,
@@ -212,13 +203,15 @@ private fun Workspace(
         ) {
             composable(Tab.Chat.route) {
                 val reply by model.reply.collectAsStateWithLifecycle()
-                ChatScreen(state, reply, model, question, { question = null }) {
+                ChatScreen(state, reply, model, question, { question = null }, { command ->
+                    openCommand(command, nav, model)
+                }) {
                     topic = it
                     nav.open(Tab.Canvas)
                 }
             }
             composable(Tab.Canvas.route) {
-                CanvasScreen(state, model.explainers, topic, { topic = null }) {
+                CanvasScreen(state, model.explainers, topic, { topic = null }, { nav.open(Tab.Chat) }) {
                     question = it
                     nav.open(Tab.Chat)
                 }
@@ -236,6 +229,38 @@ private fun Workspace(
                 DoctorScreen(state, model) { nav.popBackStack() }
             }
         }
+    }
+}
+
+@Composable
+private fun WorkspaceBar(
+    route: String,
+    onOpen: (Tab) -> Unit,
+) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        for (tab in Tab.entries) {
+            NavigationBarItem(
+                selected = route == tab.route,
+                onClick = { onOpen(tab) },
+                icon = { Icon(tab.icon, null) },
+                label = { Text(tab.label) },
+            )
+        }
+    }
+}
+
+private fun openCommand(
+    command: ChatCommand,
+    nav: NavHostController,
+    model: FoundationViewModel,
+) {
+    when (command) {
+        ChatCommand.History -> nav.open(Tab.History)
+        ChatCommand.Canvas -> nav.open(Tab.Canvas)
+        ChatCommand.New -> model.newChat()
+        ChatCommand.Stop -> model.stop()
+        ChatCommand.Settings -> nav.open(Tab.Settings)
+        ChatCommand.Menu -> Unit
     }
 }
 

@@ -3,6 +3,7 @@ import { chromium } from "playwright-core";
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { library } from "../web/explainer/catalog.mjs";
+import { STUDIO_LESSONS } from "../web/explainer/director.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const [script] = (await build({
@@ -13,7 +14,10 @@ const browser = await chromium.launch({ executablePath: process.env.CANVAS_CHROM
 try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: script.text });
-  const diagrams = library.flatMap(item => item.chapters.filter(chapter => chapter[2] === "flowchart").map(chapter => chapter[3]));
+  const diagrams = [
+    ...library.flatMap(item => item.chapters.filter(chapter => chapter[2] === "flowchart").map(chapter => chapter[3])),
+    ...STUDIO_LESSONS.flatMap(item => item.scenes.filter(scene => scene.visual.tool === "draw_diagram").map(scene => scene.visual.args)),
+  ];
   const visualAssets = await page.evaluate(async diagrams => {
     window.mermaid.initialize({
       startOnLoad: false, securityLevel: "strict", htmlLabels: false, maxTextSize: 4000,
