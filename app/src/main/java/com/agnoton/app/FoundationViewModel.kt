@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.view.ViewGroup
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.agnoton.app.agent.AgentIntent
@@ -47,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -84,6 +86,7 @@ class FoundationViewModel(
     private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     internal val approvals = Approvals()
+    private var readerHost = WeakReference<ViewGroup>(null)
     private val tasks by lazy {
         val fixture =
             "http://127.0.0.1:8788/research/".toHttpUrl().takeIf {
@@ -91,7 +94,8 @@ class FoundationViewModel(
             }
         val transport = PublicWeb(fixture)
         val sources = if (fixture == null) ResearchSources(transport) else ResearchSources(transport, fixture)
-        AgentTasks(store, ResearchLoop(sources, HeadlessPageObserver(application)), approvals)
+        val observer = HeadlessPageObserver(application) { readerHost.get() }
+        AgentTasks(store, ResearchLoop(sources, observer), approvals)
     }
     private val effectValue = MutableStateFlow<AgentEffect?>(null)
     internal val effect = effectValue.asStateFlow()
@@ -112,6 +116,10 @@ class FoundationViewModel(
                 lockedValue.value = true
                 noticeValue.value = "Agnoton could not read its local storage. Reopen the app to try again."
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    internal fun bindReaderHost(host: ViewGroup) {
+        readerHost = WeakReference(host)
+    }
 
     fun dismissNotice() {
         noticeValue.value = null

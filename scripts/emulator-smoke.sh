@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 evidence_dir="build/phase0-smoke"
 ui_dump="$evidence_dir/current.xml"
