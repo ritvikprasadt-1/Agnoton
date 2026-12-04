@@ -67,10 +67,15 @@ launch() {
 }
 
 navigate() {
-  local tab="$1" marker="$2"
+  local tab="$1" marker="$2" bounds x y checked
   for _ in 1 2 3 4; do
-    if dump && find_label "$marker" >/dev/null; then return 0; fi
-    tap "$tab" || return 1
+    if dump; then
+      if find_label "$marker" >/dev/null; then return 0; fi
+      if bounds="$(find_label "$tab")"; then
+        read -r x y checked <<< "$bounds"
+        adb shell input tap "$x" "$y"
+      fi
+    fi
     sleep 1
   done
   wait_label "$marker" >/dev/null
@@ -198,10 +203,14 @@ grep -q 'Frame profile' "$evidence_dir/canvas-log.txt"
 adb shell am force-stop "$play"
 launch "$play" >/dev/null
 navigate "Canvas" "Open boards"
+wait_label "Pulsar · The cosmic lighthouse" >/dev/null
+wait_label "7 / 9" >/dev/null
 adb shell input keyevent 4
 wait_label "Your boards" >/dev/null
-wait_label "Pulsar · The cosmic lighthouse" >/dev/null
-tap "Pulsar · The cosmic lighthouse"
+wait_label "Rename" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/restored-sidebar.png"
+adb shell input keyevent 4
+wait_label "Open boards" >/dev/null
 wait_label "Gravity bends the path" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/reopened-board.png"
 [[ "$(grep -c 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
