@@ -89,8 +89,14 @@ trap capture_failure ERR
 
 research_prompt() {
   tap "Message"
+  sleep 1
   adb shell input text "$1"
-  wait_label "${1//%s/ }" >/dev/null
+  if ! wait_label "${1//%s/ }" >/dev/null; then
+    adb shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_A
+    adb shell input keyevent KEYCODE_DEL
+    adb shell input text "$1"
+    wait_label "${1//%s/ }" >/dev/null
+  fi
   adb shell input keyevent 4
   tap "Send message"
 }
@@ -212,6 +218,7 @@ navigate "Chat" "Message"
 trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
 send_prompt() {
   tap "Message"
+  sleep 1
   adb shell input text "$1"
   wait_label "${1//%s/ }" >/dev/null
   adb shell input keyevent 4
