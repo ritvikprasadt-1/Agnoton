@@ -122,18 +122,20 @@ function globe(T, root, fixed, highlights) {
 }
 
 function cutaway(T, root) {
-  [[1.38, 0xdf7d54], [1.24, 0xffcc82], [1.10, 0xf49fae], [.93, 0xa47dd7], [.74, 0x6f86e1], [.55, 0x78c3e6], [.33, 0xefe5c1]]
-    .forEach(([r, color]) => {
-      const shell = new T.Mesh(new T.SphereGeometry(r, 40, 22, Math.PI / 2, Math.PI),
-        new T.MeshStandardMaterial({ color, side: T.DoubleSide, roughness: .8 }));
-      shell.rotation.y = -Math.PI / 2;
-      shell.add(new T.Mesh(new T.CircleGeometry(r, 48), new T.MeshBasicMaterial({ color, side: T.DoubleSide })));
-      root.add(shell);
-    });
-  // Offset the exposed inner layer discs so depth testing preserves the rings.
-  root.children.forEach((shell, i) => {
-    shell.children[0].rotation.y = Math.PI / 2;
-    shell.children[0].position.x = i * .008;
+  const layers = [[1.38, 0xf6a354], [1.23, 0xffcd75], [1.04, 0xf18ba8], [.85, 0xa991f0],
+    [.66, 0x71a4ef], [.47, 0x80dde2], [.27, 0xffeed0]];
+  layers.forEach(([radius, color], index) => {
+    const inner = layers[index + 1]?.[0] ?? 0;
+    const shell = new T.Mesh(new T.SphereGeometry(radius, 46, 24, Math.PI, Math.PI),
+      new T.MeshStandardMaterial({ color, roughness: .74 }));
+    const crossSection = inner
+      ? new T.RingGeometry(inner, radius, 80)
+      : new T.CircleGeometry(radius, 80);
+    const face = new T.Mesh(crossSection, new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
+    const outline = ring(T, radius, 0xfff1d2, .009);
+    outline.rotation.x = 0;
+    outline.position.z = .012;
+    root.add(shell, face, outline);
   });
 }
 
@@ -200,7 +202,7 @@ export async function openViewport(container, description) {
   else if (kind === "custom") shapes(T, root, description.meshes);
   const radius = Math.max(1, new T.Box3().setFromObject(lesson).getBoundingSphere(new T.Sphere()).radius);
   const camera = new T.PerspectiveCamera(39, 1, .07, 160);
-  const initial = new T.Vector3(kind === "stellar-cutaway" ? -2.3 : 2.3, kind === "horizon" ? 2.1 : .85, 3.6)
+  const initial = new T.Vector3(kind === "stellar-cutaway" ? -1.0 : 2.3, kind === "horizon" ? 2.1 : .85, 3.6)
     .normalize().multiplyScalar(radius * (kind === "pulsar" ? 2.70 : 2.75));
   camera.position.copy(initial);
   const controls = new Orbit(camera, canvas);

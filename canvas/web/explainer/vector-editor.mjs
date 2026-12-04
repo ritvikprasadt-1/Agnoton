@@ -35,8 +35,8 @@ export async function openEditor(container) {
       objects.destroyChildren();
       items.forEach((item, index) => {
         const { x, y, w, h, color = ink } = item;
-        const geometry = item.kind === "rect" ? { x, y, width: w, height: h, cornerRadius: 10 } :
-          item.kind === "ellipse" ? { x: x + w / 2, y: y + h / 2, radiusX: w / 2, radiusY: h / 2 } :
+        const geometry = item.kind === "rect" ? { x, y, width: w, height: h, cornerRadius: 10, fill: "rgba(0,0,0,0)" } :
+          item.kind === "ellipse" ? { x: x + w / 2, y: y + h / 2, radiusX: w / 2, radiusY: h / 2, fill: "rgba(0,0,0,0)" } :
             { x, y, points: item.points, lineCap: "round", lineJoin: "round" };
         const shape = new kinds[item.kind]({ ...geometry, stroke: color, strokeWidth: 4, hitStrokeWidth: 18,
           ...(selected === index ? { dash: [9,6], shadowColor: color, shadowBlur: 9 } : {}) });

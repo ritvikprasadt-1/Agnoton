@@ -120,6 +120,23 @@ try {
   assert.equal(await page.locator("#vectors polyline").count(), 1);
   await page.locator("#undo").click();
   await page.locator("#draw").click();
+  await page.locator("#rectTool").click();
+  await page.mouse.move(stage.x + 40, stage.y + 32);
+  await page.mouse.down();
+  await page.mouse.move(stage.x + 90, stage.y + 68, { steps: 5 });
+  await page.mouse.up();
+  const box = page.locator("#vectors rect");
+  const oldX = await box.getAttribute("x");
+  await page.locator("#selectTool").click();
+  await page.mouse.move(stage.x + 60, stage.y + 46);
+  await page.mouse.down();
+  await page.mouse.move(stage.x + 82, stage.y + 48, { steps: 5 });
+  await page.mouse.up();
+  assert.notEqual(await box.getAttribute("x"), oldX);
+  await page.locator("#undo").click();
+  assert.equal(await box.getAttribute("x"), oldX);
+  await page.locator("#undo").click();
+  await page.locator("#selectTool").click();
 
   for (const [format, signature] of [["PNG", "89504e47"], ["SVG", "3c737667"], ["PDF", "89504e47"], ["GIF", "47494638"]]) {
     await page.selectOption("#format", format);
@@ -149,6 +166,12 @@ try {
   const buffer = Buffer.from(glb, "base64");
   assert.equal(buffer.toString("ascii", 0, 4), "glTF");
   assert.equal(buffer.readUInt32LE(8), buffer.length);
+  await host({ type: "restore", lesson: "pulsar", chapter: 1, elapsed: 5400 });
+  assert.equal(await page.locator("#chapter").textContent(), "Why Earth sees a pulse");
+  assert.equal(await page.locator("#seek").inputValue(), "5400");
+  await host({ type: "topic", topic: "How do black holes form?" });
+  await page.locator("#threeLayer canvas").waitFor({ timeout: 15000 });
+  await page.screenshot({ path: evidence + "/stellar-cutaway.png", fullPage: true });
   await host({ type: "topic", topic: "plot 1/x from -4 to 4" });
   await page.locator("#content [data-curve]").waitFor();
   const curve = await page.locator("#content [data-curve]").getAttribute("d");
