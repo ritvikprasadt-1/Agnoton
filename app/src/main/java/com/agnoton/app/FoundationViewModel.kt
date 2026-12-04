@@ -6,6 +6,15 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.agnoton.app.agent.AgentIntent
+import com.agnoton.app.agent.AgentTasks
+import com.agnoton.app.agent.Approvals
+import com.agnoton.app.agent.HeadlessPageObserver
+import com.agnoton.app.agent.PublicWeb
+import com.agnoton.app.agent.ResearchLoop
+import com.agnoton.app.agent.ResearchSources
+import com.agnoton.app.agent.TaskAnswer
+import com.agnoton.app.agent.agentIntent
 import com.agnoton.app.brain.BrainGateway
 import com.agnoton.app.brain.GatewayException
 import com.agnoton.app.brain.LocalBrain
@@ -20,7 +29,9 @@ import com.agnoton.app.data.DeviceSession
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Message
 import com.agnoton.app.data.Preferences
+import com.agnoton.app.data.ResearchMode
 import com.agnoton.app.data.Role
+import com.agnoton.app.data.WebSource
 import com.agnoton.app.data.boardStore
 import com.agnoton.app.data.foundationStore
 import kotlinx.coroutines.CancellationException
@@ -33,6 +44,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -41,7 +53,25 @@ data class Reply(
     val id: String,
     val text: String = "",
     val brain: String,
+    val sources: List<WebSource> = emptyList(),
+    val steps: List<String> = emptyList(),
+    val localOnly: Boolean = false,
 )
+
+internal sealed interface AgentEffect {
+    data class Open(
+        val source: WebSource,
+        val automatic: Boolean = false,
+    ) : AgentEffect
+
+    data class Share(
+        val url: String,
+    ) : AgentEffect
+
+    data class UndoMemory(
+        val id: String,
+    ) : AgentEffect
+}
 
 @Suppress("TooManyFunctions")
 class FoundationViewModel(
@@ -52,6 +82,18 @@ class FoundationViewModel(
     internal val boards by lazy { Boards(application.boardStore) }
     private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    internal val approvals = Approvals()
+    private val tasks by lazy {
+        val fixture =
+            "http://127.0.0.1:8788/research/".toHttpUrl().takeIf {
+                BuildConfig.DEBUG && BuildConfig.GATEWAY_URL == "http://127.0.0.1:8788"
+            }
+        val transport = PublicWeb(fixture)
+        val sources = if (fixture == null) ResearchSources(transport) else ResearchSources(transport, fixture)
+        AgentTasks(store, ResearchLoop(sources, HeadlessPageObserver(application)), approvals)
+    }
+    private val effectValue = MutableStateFlow<AgentEffect?>(null)
+    internal val effect = effectValue.asStateFlow()
 
     private val noticeValue = MutableStateFlow<String?>(null)
     val notice = noticeValue.asStateFlow()
@@ -72,6 +114,35 @@ class FoundationViewModel(
 
     fun dismissNotice() {
         noticeValue.value = null
+    }
+
+    internal fun consumeEffect(action: AgentEffect) {
+        effectValue.compareAndSet(action, null)
+    }
+
+    internal fun openSource(source: WebSource) {
+        effectValue.value = AgentEffect.Open(source)
+    }
+
+    internal fun undoMemory(id: String) =
+        save { state ->
+            state.copy(memories = state.memories.filterNot { it.id == id })
+        }
+
+    internal fun clearShareGrants() = save { it.copy(trustedShares = emptyList()) }
+
+    internal fun forgetMemory(id: String) {
+        if (running?.isActive == true || approvals.pending.value != null) return
+        viewModelScope.launch {
+            val state = data.value ?: return@launch
+            try {
+                noticeValue.value = tasks.run(AgentIntent.Forget(id), state) {}.text
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                noticeValue.value = "Agnoton could not change that memory."
+            }
+        }
     }
 
     internal fun writeBoard(action: suspend Boards.() -> Unit) {
@@ -181,8 +252,20 @@ class FoundationViewModel(
         var progress: Reply? = null
         var completed = false
         try {
-            val state = addTurn(prompt)
+            val mode = data.value?.preferences?.researchMode ?: ResearchMode.Background
+            val intent = agentIntent(prompt, mode)
+            val state = addTurn(prompt, localOnly = intent != null)
             val chat = checkNotNull(state.active)
+            if (intent != null) {
+                progress = Reply(chat.id, brain = agentLabel(intent), localOnly = true)
+                replyValue.value = progress
+                val initial = progress
+                val result = tasks.run(intent, state) { status -> replyValue.value = initial.copy(text = status) }
+                progress = initial.copy(text = result.text, sources = result.sources, steps = result.steps)
+                completed = true
+                taskEffect(result, chat.id)
+                return
+            }
             val localAnswer = LocalBrain.answer(prompt)
             val settings = state.preferences
             val url = effectiveGateway(settings)
@@ -218,6 +301,20 @@ class FoundationViewModel(
         }
     }
 
+    private suspend fun taskEffect(
+        result: TaskAnswer,
+        chatId: String,
+    ) {
+        if (store.data.first().activeId != chatId) return
+        effectValue.value =
+            when {
+                result.reader != null -> AgentEffect.Open(result.reader, automatic = true)
+                result.shareUrl != null -> AgentEffect.Share(result.shareUrl)
+                result.undoMemoryId != null -> AgentEffect.UndoMemory(result.undoMemoryId)
+                else -> return
+            }
+    }
+
     private suspend fun callGateway(
         state: FoundationState,
         url: String,
@@ -242,7 +339,10 @@ class FoundationViewModel(
         return session
     }
 
-    private suspend fun addTurn(prompt: String): FoundationState =
+    private suspend fun addTurn(
+        prompt: String,
+        localOnly: Boolean,
+    ): FoundationState =
         store.updateData { state ->
             val time = System.currentTimeMillis()
             val current = state.active
@@ -253,7 +353,8 @@ class FoundationViewModel(
             if (chat.messages.size > MAX_MESSAGES - 2) {
                 throw FriendlyError("This chat is full. Start a new chat to continue.")
             }
-            val updated = chat.copy(messages = chat.messages + Message(Role.User, prompt), updatedAt = time)
+            val turn = Message(Role.User, prompt, localOnly = localOnly)
+            val updated = chat.copy(messages = chat.messages + turn, updatedAt = time)
             val chats = listOf(updated) + state.conversations.filterNot { it.id == chat.id }
             state.copy(activeId = chat.id, conversations = chats)
         }
@@ -267,7 +368,16 @@ class FoundationViewModel(
                 if (reply != null && reply.text.isNotBlank()) {
                     store.updateData {
                         it.changeChat(reply.id) { chat ->
-                            val entry = Message(Role.Assistant, reply.text, reply.brain, interrupted = !completed)
+                            val entry =
+                                Message(
+                                    Role.Assistant,
+                                    reply.text,
+                                    reply.brain,
+                                    interrupted = !completed,
+                                    sources = reply.sources,
+                                    steps = reply.steps,
+                                    localOnly = reply.localOnly,
+                                )
                             chat.copy(messages = chat.messages + entry, updatedAt = System.currentTimeMillis())
                         }
                     }
@@ -297,6 +407,14 @@ class FoundationViewModel(
             .getNetworkCapabilities(connectivity.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 }
+
+private fun agentLabel(intent: AgentIntent): String =
+    when (intent) {
+        is AgentIntent.Search -> "Web · ${intent.mode.name}"
+        is AgentIntent.Browse -> "Web · ${intent.mode.name}"
+        AgentIntent.ReadMore, AgentIntent.Share -> "Web"
+        else -> "Memory · Local"
+    }
 
 internal fun effectiveGateway(settings: Preferences): String = settings.gatewayUrl.ifBlank { BuildConfig.GATEWAY_URL }
 

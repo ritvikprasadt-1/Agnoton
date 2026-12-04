@@ -115,7 +115,7 @@ internal class BrainGateway {
         messages: List<Message>,
     ): Flow<StreamChunk> {
         val turns =
-            messages.takeLast(HISTORY_TURNS).map {
+            messages.filterNot(Message::localOnly).takeLast(HISTORY_TURNS).map {
                 ChatTurn(if (it.role == Role.User) "user" else "assistant", it.text)
             }
         val payload = ChatRequest(turns, if (mode == BrainMode.Smart) "agnoton-smart" else "agnoton-fast")

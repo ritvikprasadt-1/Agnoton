@@ -216,3 +216,35 @@ adb exec-out screencap -p > "$evidence_dir/reopened-board.png"
 [[ "$(grep -c 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
 printf '%s\n' 'The completed fixture explainer reopened from encrypted storage after force-stop.' \
   | tee "$evidence_dir/canvas-persistence.txt"
+
+tap "Open boards"
+tap "Back to chat"
+wait_label "Message" >/dev/null
+research_prompt() {
+  tap "Message"
+  adb shell input text "$1"
+  wait_label "${1//%s/ }" >/dev/null
+  adb shell input keyevent 4
+  tap "Send message"
+}
+research_prompt 'Who%sis%sElon%sMusk'
+wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
+wait_label "Web · Background" >/dev/null
+tap "Checked steps"
+wait_label "Verified readable source in headless WebView" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/research-background.png"
+research_prompt 'Who%sis%sElon%sMusk%sin%svisible%smode'
+wait_label "Source reader" >/dev/null
+wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
+adb exec-out screencap -p > "$evidence_dir/research-visible.png"
+adb shell input keyevent 4
+wait_label "Message" >/dev/null
+research_prompt 'Remember%sI%sprefer%sconcise%sanswers'
+wait_label "Saved to memory on this phone." >/dev/null
+research_prompt 'Forget%sconcise%sanswers'
+wait_label "Forget this memory?" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/memory-approval.png"
+tap "Cancel"
+wait_label "Memory kept." >/dev/null
+printf '%s\n' 'Verified Background headless WebView, Visible reader, and memory approval cancellation.' \
+  | tee "$evidence_dir/research-smoke.txt"

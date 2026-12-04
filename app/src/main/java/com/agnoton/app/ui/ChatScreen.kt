@@ -58,12 +58,14 @@ import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Message
 import com.agnoton.app.data.Preferences
 import com.agnoton.app.data.Role
+import com.agnoton.app.data.WebSource
 import com.agnoton.app.voice.DictationButton
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 import com.agnoton.design.CoreOrb
 
 @Composable
+@Suppress("LongMethod")
 internal fun ChatScreen(
     data: FoundationState,
     reply: Reply?,
@@ -109,11 +111,14 @@ internal fun ChatScreen(
                         Starter(data.preferences.reduceMotion, onVisualize) { if (reply == null) model.send(it) }
                     }
                 }
-                items(messages) { MessageBubble(it) }
+                items(messages) { MessageBubble(it, onSource = model::openSource) }
                 if (currentReply != null) {
                     item {
                         val pending = currentReply.text.ifBlank { "Preparing reply…" }
-                        MessageBubble(Message(Role.Assistant, pending, currentReply.brain), streaming = true)
+                        MessageBubble(
+                            Message(Role.Assistant, pending, currentReply.brain, localOnly = currentReply.localOnly),
+                            streaming = true,
+                        )
                     }
                 }
             }
@@ -215,7 +220,7 @@ private fun Starter(
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small)) {
                 StarterRow("Animate a pulsar in 3D", onVisualize)
                 StarterRow("Calculate 24 × 18", onPrompt)
-                StarterRow("What works offline?", onPrompt)
+                StarterRow("Who is Ada Lovelace?", onPrompt)
             }
         }
     }
@@ -298,6 +303,7 @@ private fun Composer(
 private fun MessageBubble(
     message: Message,
     streaming: Boolean = false,
+    onSource: (WebSource) -> Unit = {},
 ) {
     val user = message.role == Role.User
     val colors = MaterialTheme.colorScheme
@@ -313,12 +319,13 @@ private fun MessageBubble(
                 verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
             ) {
                 if (!user && message.brain.isNotEmpty()) BrainLabel(message.brain)
-                if (user || streaming) {
+                if (user || streaming || message.localOnly) {
                     Text(message.text, style = MaterialTheme.typography.bodyLarge)
                 } else {
                     RichReply(message.text)
                 }
                 if (message.interrupted) Text("Reply interrupted", style = MaterialTheme.typography.labelMedium)
+                if (!user) ResearchEvidence(message, onSource)
             }
         }
     }

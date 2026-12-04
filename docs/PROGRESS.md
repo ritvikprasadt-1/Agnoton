@@ -90,3 +90,9 @@ The emulator rendered the appended 2D scene at 46.0 fps with a 16.8 ms p95 frame
 ## Phase 3 voice
 
 The first slice adds permission-gated dictation to Chat and Canvas with English and Hindi settings. Speech fills an editable draft. Canvas pauses narration before listening. The Android recognizer runs on device by default and the optional system path is disabled in Private mode. Android smoke coverage verified the microphone control in both composers and local release lint passed. Physical speech accuracy and timings, wake word and additional speech synthesis engines are open. [Device test steps](spikes/dictation.md)
+
+## Phase 4 web research and memory
+
+Ask `Who is Elon Musk?` for a sourced answer in Chat. Add `in visible mode` to open the in-app reader or choose a mode in **Settings → Web research**. `Search the web for Mercury` lists English Wikipedia matches. `Browse https://example.org/` reads a public page. A checked-steps disclosure records the actions that returned evidence. Private mode disables network research.
+
+`Remember I prefer concise answers`, `What do you remember?`, and `What did I say about orbit?` use local storage. **Settings → Open Memory** lists searchable notes. `Forget concise answers` asks before deleting the matching note. `Share source` asks for the source link and then opens the Android share sheet, with reusable site scopes at the applicable trust levels. [Research decision](decisions/0009-read-only-web.md)

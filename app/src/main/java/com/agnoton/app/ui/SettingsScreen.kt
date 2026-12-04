@@ -43,15 +43,19 @@ import com.agnoton.app.data.BrainMode
 import com.agnoton.app.data.DictationLanguage
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Preferences
+import com.agnoton.app.data.ResearchMode
+import com.agnoton.app.data.TrustLevel
 import com.agnoton.app.effectiveGateway
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 
 @Composable
+@Suppress("LongMethod")
 internal fun SettingsScreen(
     prefs: Preferences,
     model: FoundationViewModel,
     onDoctor: () -> Unit,
+    onMemory: () -> Unit,
 ) {
     var address by rememberSaveable(prefs.gatewayUrl) { mutableStateOf(prefs.gatewayUrl) }
     ReadingColumn {
@@ -90,6 +94,27 @@ internal fun SettingsScreen(
             ) { selected ->
                 model.updatePreferences { it.copy(allowCloud = selected) }
             }
+        }
+        SettingsSection("Web research") {
+            SwitchRow(
+                "Allow public web lookup",
+                prefs.allowWeb,
+                enabled = prefs.mode != BrainMode.Private,
+            ) { selected ->
+                model.updatePreferences { it.copy(allowWeb = selected) }
+            }
+            Text("Search uses English Wikipedia. Private mode keeps research offline.")
+            ChoiceRow(ResearchMode.entries, prefs.researchMode, { it.name }) { mode ->
+                model.updatePreferences { it.copy(researchMode = mode) }
+            }
+        }
+        SettingsSection("Trust and approvals") {
+            ChoiceRow(TrustLevel.entries, prefs.trust, { it.name }) { level ->
+                model.updatePreferences { it.copy(trust = level) }
+            }
+            Text("Cautious asks before each share. Other levels reuse allowed scopes. Deletion always asks.")
+            OutlinedButton(onClick = model::clearShareGrants) { Text("Clear share approvals") }
+            OutlinedButton(onClick = onMemory) { Text("Open Memory") }
         }
         SettingsSection("Voice") {
             Text("Dictation language", style = MaterialTheme.typography.titleSmall)

@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         val canvasPreview = providers.gradleProperty("agnotonCanvasPreview").orNull == "true"
-        applicationId = if (canvasPreview) "com.agnoton.app.boardspreview" else "com.agnoton.app"
+        applicationId = if (canvasPreview) "com.agnoton.app.researchpreview" else "com.agnoton.app"
         minSdk =
             libs.versions.minSdk
                 .get()
@@ -27,8 +27,8 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.5.0"
         buildConfigField("boolean", "CANVAS_EXAMPLES", canvasPreview.toString())
         val gateway = providers.gradleProperty("agnotonGatewayUrl").orNull.orEmpty()
         require(gateway.matches(Regex("""[A-Za-z0-9:/.-]*"""))) { "Expected a plain HTTPS base URL" }
@@ -93,6 +93,7 @@ dependencies {
     implementation(libs.datastore)
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.jsoup)
     implementation(libs.compose.icons)
     implementation(libs.webkit)
     testImplementation(libs.junit)

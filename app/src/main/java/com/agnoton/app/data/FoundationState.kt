@@ -9,6 +9,25 @@ enum class Appearance { Dark, Light, System }
 enum class BrainMode { Auto, Fast, Smart, Private }
 
 @Serializable
+enum class ResearchMode { Background, Visible }
+
+@Serializable
+enum class TrustLevel { Cautious, Balanced, Autonomous }
+
+@Serializable
+data class WebSource(
+    val title: String,
+    val url: String,
+    val text: String = "",
+)
+
+@Serializable
+data class MemoryNote(
+    val id: String,
+    val text: String,
+)
+
+@Serializable
 enum class DictationLanguage(
     val tag: String,
     val label: String,
@@ -26,6 +45,9 @@ data class Message(
     val text: String,
     val brain: String = "",
     val interrupted: Boolean = false,
+    val sources: List<WebSource> = emptyList(),
+    val steps: List<String> = emptyList(),
+    val localOnly: Boolean = false,
 )
 
 @Serializable
@@ -47,6 +69,9 @@ data class Preferences(
     val allowCloud: Boolean = false,
     val dictationLanguage: DictationLanguage = DictationLanguage.English,
     val systemDictation: Boolean = false,
+    val researchMode: ResearchMode = ResearchMode.Background,
+    val allowWeb: Boolean = true,
+    val trust: TrustLevel = TrustLevel.Balanced,
 )
 
 @Serializable
@@ -69,6 +94,8 @@ data class FoundationState(
     val conversations: List<Conversation> = emptyList(),
     val activeId: String? = null,
     val explainers: List<SavedExplainer> = emptyList(),
+    val memories: List<MemoryNote> = emptyList(),
+    val trustedShares: List<String> = emptyList(),
 ) {
     val active: Conversation?
         get() = conversations.firstOrNull { it.id == activeId }
