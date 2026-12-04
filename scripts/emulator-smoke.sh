@@ -231,6 +231,10 @@ research_prompt 'Who%sis%sElon%sMusk'
 wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
 wait_label "Web · Background" >/dev/null
 tap "Checked steps"
+for _ in 1 2 3; do
+  if dump && find_label "Verified readable source in headless WebView" >/dev/null; then break; fi
+  adb shell input swipe "$((width/2))" "$((height*2/3))" "$((width/2))" "$((height/5))" 380
+done
 wait_label "Verified readable source in headless WebView" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/research-background.png"
 research_prompt 'Who%sis%sElon%sMusk%sin%svisible%smode'
