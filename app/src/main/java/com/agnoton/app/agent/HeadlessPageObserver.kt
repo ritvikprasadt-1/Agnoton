@@ -3,6 +3,7 @@ package com.agnoton.app.agent
 import android.annotation.SuppressLint
 import android.content.Context
 import android.text.TextUtils
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -57,6 +58,14 @@ internal class HeadlessPageObserver(
                             view: WebView,
                             request: WebResourceRequest,
                         ) = WebResourceResponse("text/plain", "UTF-8", null)
+
+                        override fun onRenderProcessGone(
+                            view: WebView,
+                            detail: RenderProcessGoneDetail,
+                        ): Boolean {
+                            if (continuation.isActive) continuation.resume(null)
+                            return true
+                        }
 
                         override fun onPageFinished(
                             view: WebView,

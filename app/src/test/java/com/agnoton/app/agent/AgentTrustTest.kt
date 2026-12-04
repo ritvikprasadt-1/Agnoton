@@ -71,7 +71,8 @@ class AgentTrustTest {
                     .isEmpty(),
             )
 
-            val privateState = store.data.value.let { it.copy(preferences = it.preferences.copy(mode = BrainMode.Private)) }
+            val current = store.data.value
+            val privateState = current.copy(preferences = current.preferences.copy(mode = BrainMode.Private))
             tasks.run(AgentIntent.Search("Elon Musk", ResearchMode.Background, true), privateState) {}
             assertTrue(fixture.requests.isEmpty())
         }
