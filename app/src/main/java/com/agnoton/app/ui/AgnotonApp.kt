@@ -283,9 +283,12 @@ private fun AgentEffects(
                         messages.showSnackbar("No app is available to share this source.")
                     }
                 is AgentEffect.UndoMemory -> {
-                    val result = messages.showSnackbar(
-                        "Memory saved", actionLabel = "Undo", duration = SnackbarDuration.Short,
-                    )
+                    val result =
+                        messages.showSnackbar(
+                            "Memory saved",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short,
+                        )
                     if (result == SnackbarResult.ActionPerformed) {
                         model.undoMemory(action.id)
                     }
