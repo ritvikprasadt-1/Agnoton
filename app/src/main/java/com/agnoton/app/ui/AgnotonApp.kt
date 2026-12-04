@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -282,7 +283,9 @@ private fun AgentEffects(
                         messages.showSnackbar("No app is available to share this source.")
                     }
                 is AgentEffect.UndoMemory -> {
-                    val result = messages.showSnackbar("Memory saved", actionLabel = "Undo")
+                    val result = messages.showSnackbar(
+                        "Memory saved", actionLabel = "Undo", duration = SnackbarDuration.Short,
+                    )
                     if (result == SnackbarResult.ActionPerformed) {
                         model.undoMemory(action.id)
                     }

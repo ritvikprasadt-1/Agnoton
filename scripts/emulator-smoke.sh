@@ -241,6 +241,10 @@ adb shell input keyevent 4
 wait_label "Message" >/dev/null
 research_prompt 'Remember%sI%sprefer%sconcise%sanswers'
 wait_label "Saved to memory on this phone." >/dev/null
+for _ in 1 2 3 4; do
+  if dump && ! find_label "Memory saved" >/dev/null; then break; fi
+  sleep 1
+done
 research_prompt 'Forget%sconcise%sanswers'
 wait_label "Forget this memory?" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/memory-approval.png"
