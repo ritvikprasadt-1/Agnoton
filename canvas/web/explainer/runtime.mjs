@@ -1,20 +1,32 @@
 import { appendLine, BOARD, createDocument, frame, parseDocument } from "./dsl.mjs";
 import { exampleLines, library } from "./catalog.mjs";
-import { COLOR, el, paint } from "./primitives.mjs";
+import { COLOR, el, movePendulum, paint } from "./primitives.mjs";
 import { gif } from "./vendor.mjs";
-import { compilePlan, localPlan, STUDIO_LESSONS } from "./director.mjs";
+import { localPlan, planLines, STUDIO_LESSONS } from "./director.mjs";
 import { openViewport } from "./viewport.mjs";
 import { openEditor, shapeAttributes } from "./vector-editor.mjs";
+import { BOARD_SECTION_LIMIT, BOARD_SNAPSHOT_LIMIT, decodeBoard, sectionScenes, validMark } from "./board-document.mjs";
 
 const get = id => document.getElementById(id);
 const board = get("board"), content = get("content"), annotationLayer = get("annotations");
 const chooser = get("library"), caption = get("caption"), hint = get("hint"), seek = get("seek");
 const controls = Object.fromEntries(["prev", "next", "play", "rate", "draw", "sketch", "undo", "share"].map(id => [id, get(id)]));
-const articles = new Map([...STUDIO_LESSONS, ...library].map(item => [item.id, item]));
 const stage = board.parentElement;
 const threeLayer = get("threeLayer"), vectorLayer = get("vectors"), inkLayer = get("inkLayer");
 if (new URLSearchParams(location.search).get("theme") === "light") document.documentElement.dataset.theme = "light";
 const queries = new URLSearchParams(location.search);
+const boardMode = queries.get("book") === "1";
+const showExamples = !boardMode || queries.get("examples") === "1";
+const articles = new Map((showExamples ? [...STUDIO_LESSONS, ...library] : []).map(item => [item.id, item]));
+document.documentElement.toggleAttribute("data-book", boardMode);
+get("livePage").hidden = boardMode;
+get("readingControls").hidden = boardMode;
+get("boardEmpty").hidden = !boardMode;
+if (!boardMode) {
+  get("libraryButton").parentElement.hidden = false;
+  get("featured").hidden = false;
+  get("boardActions").open = true;
+}
 const reduceMotion = queries.get("motion") === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const labels = new Map();
 let book = createDocument(), index = 0, elapsed = 0, last = 0, ticking = false, rate = 1;
@@ -25,6 +37,7 @@ let track, streamId = 0, localId = "", lastSavedSecond = -1;
 let viewport, modelInstance, generation = 0, editor, editorPromise, brush = "", activeVector;
 let vectors = new Map(), vectorUndo = new Map(), edits = [];
 let artwork = new Map(), imageRequest, imageSequence = 0, restoring = true;
+let sections = [], incoming = null;
 
 function post(type, value = {}) {
   if (!window.Agnoton) return false;
@@ -79,7 +92,7 @@ function addNode(node) {
     const saved = artwork.get(scene()?.id);
     if (saved) placeImage(group, node, saved);
   }
-  const item = { model: node, group, orbiter: group.querySelector("[data-orbiter]") };
+  const item = { model: node, group, orbiter: group.querySelector("[data-orbiter]"), arm: group.querySelector("[data-pendulum]") };
   plotted.set(node.id, item);
   pending.push(work);
   if (node.kind === "model3d") pending.push(showModel(node.data.model));
@@ -124,12 +137,100 @@ async function showModel(model) {
   }
 }
 
-function checkpoint() {
-  if (restoring || !localId || !scene()) return;
-  const second = Math.floor(elapsed / 1000);
-  if (second === lastSavedSecond) return;
+function checkpoint(force = false) {
+  if (restoring || (!boardMode && !localId) || !scene() || incoming) return;
+  const second = Math.floor(elapsed / (boardMode ? 5000 : 1000));
+  if (!force && second === lastSavedSecond) return;
   lastSavedSecond = second;
   post("checkpoint", { lesson: localId, chapter: index, elapsed: Math.round(elapsed) });
+}
+
+function saveBoard() {
+  if (!boardMode || restoring || incoming || !sections.length) return;
+  const notes = [...drawings].map(([id, items]) => [id, items.map(node => ({
+    text: node.textContent, x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")),
+  }))]);
+  const images = [...artwork].map(([id, image]) => [id, { mime: image.mime, base64: image.base64 }]);
+  const snapshot = JSON.stringify({ version: 1, sections, notes, marks: [...vectors], images });
+  if (snapshot.length > BOARD_SNAPSHOT_LIMIT) {
+    status("This board is full. Start another board to keep saving your work.");
+    return;
+  }
+  post("boardChanged", { title: sections[0].title, snapshot });
+  checkpoint(true);
+}
+
+function drawPageList() {
+  if (!boardMode) return;
+  get("boardEmpty").hidden = Boolean(book.scenes.length);
+  get("readingControls").hidden = !book.scenes.length;
+  const livePage = get("livePage");
+  livePage.hidden = !book.scenes.length;
+  const nodes = book.scenes.map((item, i) => {
+    if (i === index) return livePage;
+    const article = document.createElement("article");
+    article.className = "board-page";
+    const heading = document.createElement("h2"); heading.textContent = item.title;
+    const stage = document.createElement("div"); stage.className = "stage";
+    const picture = el("svg", { viewBox: "0 0 960 540", "aria-hidden": "true" });
+    for (const model of item.nodes.values()) {
+      const group = el("g", { transform: `translate(${model.x} ${model.y}) rotate(${model.rotation ?? 0} ${model.w / 2} ${model.h / 2})` });
+      void Promise.resolve(paint(group, model, false)).catch(() => {});
+      if (model.kind === "illustration" && artwork.has(item.id)) placeImage(group, model, artwork.get(item.id));
+      picture.append(group);
+    }
+    for (const note of drawings.get(item.id) ?? []) picture.append(note.cloneNode(true));
+    for (const mark of vectors.get(item.id) ?? []) picture.append(el(...shapeAttributes(mark)));
+    stage.append(picture);
+    const text = document.createElement("p");
+    text.textContent = item.narration.map(part => part.text).join(" ");
+    const open = document.createElement("button"); open.textContent = "Open chapter";
+    open.setAttribute("aria-label", "Open " + item.title);
+    open.onclick = () => show(i);
+    article.append(heading, stage, text, open);
+    return article;
+  });
+  // Keep the active viewport mounted across additions so WebGL and narration keep their state.
+  const story = get("story");
+  for (const node of [...story.children]) if (node !== livePage) node.remove();
+  if (!livePage.isConnected || livePage.parentElement !== story) story.append(livePage);
+  nodes.slice(0, index).forEach(node => story.insertBefore(node, livePage));
+  nodes.slice(index + 1).forEach(node => story.append(node));
+}
+
+function addBoardSection(title, lines) {
+  if (sections.length >= BOARD_SECTION_LIMIT) throw new Error("Board is full");
+  const document = parseDocument(lines);
+  const page = book.scenes.length;
+  book.scenes.push(...sectionScenes(document, sections.length));
+  sections.push({ title: title.slice(0, 160), lines });
+  show(page);
+  saveBoard();
+}
+
+function restoreBoard(message) {
+  const saved = decodeBoard(message.snapshot);
+  pause();
+  restoring = true;
+  sections = saved.sections.map(({ title, lines }) => ({ title, lines }));
+  book = createDocument();
+  book.scenes = saved.sections.flatMap((section, i) => sectionScenes(section.document, i));
+  if (!book.scenes.length) { restoring = false; return; }
+  for (const item of book.scenes) {
+    const entries = Array.isArray(saved.marks) ? saved.marks.find(entry => entry?.[0] === item.id)?.[1] : [];
+    if (Array.isArray(entries)) vectors.set(item.id, entries.filter(validMark).slice(0, 70).map(({ color, ...mark }) => mark));
+    const notes = Array.isArray(saved.notes) ? saved.notes.find(entry => entry?.[0] === item.id)?.[1] : [];
+    if (Array.isArray(notes)) drawings.set(item.id, notes.slice(0, 90).filter(note =>
+      typeof note?.text === "string" && Number.isFinite(note.x) && Number.isFinite(note.y)).map(note =>
+      el("text", { x: note.x, y: note.y, fill: COLOR.gold, "font-size": 25, "text-anchor": "middle" }, note.text.slice(0, 100))));
+    const image = Array.isArray(saved.images) ? saved.images.find(entry => entry?.[0] === item.id)?.[1] : null;
+    if (validImage(image)) artwork.set(item.id, image);
+  }
+  show(Math.min(book.scenes.length - 1, Math.max(0, message.page | 0)));
+  elapsed = Math.max(0, Math.min(scene().durationMs, Number(message.elapsed) || 0));
+  seek.value = String(elapsed);
+  activeSpeech = null; syncCaption(elapsed); appliedFrame(elapsed);
+  restoring = false;
 }
 
 function appliedFrame(time) {
@@ -143,7 +244,7 @@ function appliedFrame(time) {
     if (get("viewBadge").textContent !== badge) get("viewBadge").textContent = badge;
   }
   const focusedId = ticking ? frameSpeech(time)?.highlight : undefined;
-  for (const { model, group, orbiter } of plotted.values()) {
+  for (const { model, group, orbiter, arm } of plotted.values()) {
     const values = position.values.get(model.id) || {};
     const x = values.x ?? model.x, y = values.y ?? model.y, angle = values.rotation ?? model.rotation ?? 0;
     const opacity = values.opacity ?? model.opacity ?? 1;
@@ -151,6 +252,7 @@ function appliedFrame(time) {
     if (group.getAttribute("transform") !== transform) group.setAttribute("transform", transform);
     if (group.getAttribute("opacity") !== String(opacity)) group.setAttribute("opacity", opacity);
     if (orbiter && !reduceMotion) orbiter.setAttribute("transform", "rotate(" + (time / 80) + " " + orbiter.dataset.orbiter + ")");
+    if (arm) movePendulum(arm, model, reduceMotion ? 0 : time);
     const highlighted = focusedId === model.id;
     if (group.dataset.highlight !== String(highlighted)) group.dataset.highlight = highlighted;
   }
@@ -210,6 +312,7 @@ function pause() {
   if (ticking) post("pause");
   ticking = false; last = 0;
   controls.play.textContent = "Play";
+  controls.play.setAttribute("aria-label", "Play narration");
 }
 
 function show(number, keepPlaying = false) {
@@ -217,6 +320,8 @@ function show(number, keepPlaying = false) {
   pause();
   index = number; elapsed = 0; seek.value = "0";
   renderScene();
+  drawPageList();
+  if (boardMode) window.scrollTo(0, Math.max(0, get("livePage").offsetTop - 64));
   lastSavedSecond = -1;
   checkpoint();
   if (keepPlaying) play();
@@ -227,6 +332,7 @@ function play() {
   if (elapsed >= scene().durationMs) elapsed = 0;
   ticking = true; last = 0; activeSpeech = null;
   controls.play.textContent = "Pause";
+  controls.play.setAttribute("aria-label", "Pause narration");
   syncCaption(elapsed, true);
   requestAnimationFrame(tick);
 }
@@ -244,7 +350,13 @@ function tick(now) {
 }
 
 function selectExample(item, notify = true) {
-  book = item.scenes ? compilePlan(item) : parseDocument(exampleLines(item));
+  const lines = item.lines ?? (item.scenes ? planLines(item) : exampleLines(item));
+  if (boardMode) {
+    addBoardSection(item.title, lines);
+    if (notify) post("localSelected");
+    return;
+  }
+  book = parseDocument(lines);
   drawings = new Map(); vectors = new Map(); vectorUndo = new Map(); edits = []; artwork = new Map(); imageRequest = null; status("");
   localId = articles.has(item.id) ? item.id : "";
   if (localId) {
@@ -256,6 +368,7 @@ function selectExample(item, notify = true) {
 }
 
 function append(line) {
+  if (boardMode) return appendBoardLine(line);
   try {
     const operation = appendLine(book, line);
     if (operation.op === "scene" && book.scenes.length === 1) show(0);
@@ -272,6 +385,49 @@ function append(line) {
   } catch {
     status("This explainer contained an invalid scene operation.");
     return false;
+  }
+}
+
+function appendBoardLine(line) {
+  if (!incoming) return false;
+  try {
+    const operation = appendLine(incoming.document, line);
+    incoming.lines.push(line);
+    if (operation.op === "scene") {
+      const isFirst = incoming.document.scenes.length === 1;
+      book.scenes.push(sectionScenes(incoming.document, sections.length).at(-1));
+      if (isFirst) show(book.scenes.length - 1);
+      else drawPageList();
+    } else if (scene()?.id === "page-" + sections.length + "-" + incoming.document.current.id) {
+      if (operation.op === "add" || operation.op === "update") {
+        addNode(scene().nodes.get(operation.id));
+        appliedFrame(elapsed);
+      } else if (operation.op === "narrate") syncCaption(elapsed);
+    }
+    controls.next.disabled = index + 1 >= book.scenes.length;
+    get("position").textContent = (index + 1) + " / " + book.scenes.length;
+    if (operation.op === "end") {
+      sections.push({ title: incoming.title, lines: incoming.lines });
+      incoming = null;
+      post("validScene", { id: streamId });
+      status(""); drawPageList(); saveBoard();
+    }
+    return true;
+  } catch {
+    discardIncoming();
+    status("This explainer contained an invalid scene operation.");
+    return false;
+  }
+}
+
+function discardIncoming() {
+  if (!incoming) return;
+  const { previous } = incoming;
+  book.scenes.length = incoming.start;
+  incoming = null;
+  if (book.scenes.length) show(Math.min(previous, book.scenes.length - 1));
+  else {
+    pause(); disposeViewport(); caption.textContent = ""; drawPageList();
   }
 }
 
@@ -407,8 +563,10 @@ board.addEventListener("pointermove", event => {
 
 function release(event) {
   if (track && !track.moved && !brush && event.type === "pointerup" && track.target) ask(track.target);
+  const edited = Boolean(activeVector);
   track = null; pinch = null; activeVector = null; pointers.delete(event.pointerId);
   redrawVectors();
+  if (edited) saveBoard();
 }
 board.addEventListener("pointerup", release);
 board.addEventListener("pointercancel", release);
@@ -531,18 +689,24 @@ function profile() {
 chooser.addEventListener("change", () => { if (articles.has(chooser.value) && !busy) selectExample(articles.get(chooser.value)); });
 controls.prev.onclick = () => { if (!busy) show(index - 1); };
 controls.next.onclick = () => { if (!busy) show(index + 1); };
-controls.play.onclick = () => { if (ticking) { pause(); appliedFrame(elapsed); } else play(); };
+controls.play.onclick = () => { if (ticking) { pause(); appliedFrame(elapsed); checkpoint(true); } else play(); };
 get("replay").onclick = () => { if (!busy) { show(index); play(); } };
 controls.rate.onclick = () => {
   rate = rate === 1 ? .75 : 1; controls.rate.textContent = rate === 1 ? "1×" : "0.75×"; controls.rate.ariaPressed = rate !== 1;
   if (ticking) { post("pause"); activeSpeech = null; syncCaption(elapsed, true); }
 };
-seek.oninput = () => { if (!busy) { pause(); elapsed = Number(seek.value); syncCaption(elapsed); appliedFrame(elapsed); checkpoint(); } };
+seek.onchange = () => checkpoint(true);
+seek.oninput = () => { if (!busy) { pause(); elapsed = Number(seek.value); syncCaption(elapsed); appliedFrame(elapsed); } };
 get("fit").onclick = () => { viewport?.reset(); view = { x: 0, y: 0, zoom: 1 }; updateView(); };
+get("resetView").onclick = () => get("fit").click();
 get("zoomIn").onclick = () => scaleAt({ x: view.x + BOARD.width / 2 / view.zoom, y: view.y + BOARD.height / 2 / view.zoom }, 1.3);
 get("zoomOut").onclick = () => scaleAt({ x: view.x + BOARD.width / 2 / view.zoom, y: view.y + BOARD.height / 2 / view.zoom }, 1 / 1.3);
 for (const [id, tool] of Object.entries({ draw: "pen", rectTool: "rect", ellipseTool: "ellipse", selectTool: "move" })) {
-  get(id).onclick = () => { if (scene() && !busy) setBrush(brush === tool ? "" : tool); };
+  get(id).onclick = () => {
+    if (!scene() || busy) return;
+    setBrush(brush === tool ? "" : tool);
+    if (boardMode) get("boardActions").open = false;
+  };
 }
 get("rotateLeft").onclick = () => viewport?.rotate(.28);
 get("rotateRight").onclick = () => viewport?.rotate(-.28);
@@ -562,15 +726,18 @@ function placeImage(group, model, image) {
     href: "data:" + image.mime + ";base64," + image.base64, "data-illustration": "" }));
 }
 
+function validImage(message) {
+  return message && ["image/png", "image/jpeg"].includes(message.mime) &&
+    typeof message.base64 === "string" && message.base64.length <= 640000 && /^[A-Za-z0-9+/]+={0,2}$/.test(message.base64);
+}
+
 function applyIllustration(message) {
-  if (!imageRequest || imageRequest.id !== message.id ||
-      !["image/png", "image/jpeg"].includes(message.mime) ||
-      typeof message.base64 !== "string" || message.base64.length > 640000 ||
-      !/^[A-Za-z0-9+/]+={0,2}$/.test(message.base64)) return;
+  if (!imageRequest || imageRequest.id !== message.id || !validImage(message)) return;
   artwork.set(imageRequest.scene, message);
   const item = plotted.get(imageRequest.node);
   if (scene()?.id === imageRequest.scene && item) placeImage(item.group, item.model, message);
   imageRequest = null;
+  saveBoard();
 }
 controls.sketch.onclick = () => { sketch = !sketch; controls.sketch.ariaPressed = sketch; renderScene(); };
 controls.undo.onclick = () => {
@@ -580,6 +747,7 @@ controls.undo.onclick = () => {
   if (latest >= 0 && undo?.length) {
     edits.splice(latest, 1); vectors.set(id, undo.pop()); redrawVectors();
   } else drawings.get(id)?.pop()?.remove();
+  saveBoard();
 };
 get("note").onclick = () => { if (scene()) get("noteDialog").showModal(); };
 get("noteDialog").addEventListener("close", () => {
@@ -588,6 +756,7 @@ get("noteDialog").addEventListener("close", () => {
   const point = { x: view.x + BOARD.width / 2 / view.zoom, y: view.y + BOARD.height * .83 / view.zoom };
   addAnnotation(el("text", { ...point, fill: COLOR.gold, "font-size": 25, "text-anchor": "middle" }, text));
   get("noteValue").value = "";
+  saveBoard();
 });
 get("deep").onclick = () => { if (scene()) post("ask", { question: "Go deeper on " + scene().title + "." }); };
 get("quiz").onclick = () => {
@@ -606,7 +775,12 @@ function renderLibrary() {
     button.dataset.libraryId = item.id;
     button.textContent = item.title;
     button.classList.toggle("active", chooser.value === item.id);
-    button.onclick = () => { if (!busy) { get("libraryDialog").close(); selectExample(item); } };
+    button.onclick = () => {
+      if (busy) return;
+      get("libraryDialog").close();
+      if (boardMode) post("example", { topic: item.id });
+      else selectExample(item);
+    };
     return button;
   }));
   if (!results.length) get("libraryEntries").textContent = "No lessons match your search.";
@@ -635,20 +809,40 @@ function openChapters(transcript) {
   get("chapterDialog").showModal();
 }
 get("chapters").onclick = () => openChapters(false);
+get("toc").onclick = () => { if (boardMode) get("boardActions").open = false; openChapters(false); };
 get("transcript").onclick = () => openChapters(true);
+
+function openTopic(topic, sharePublic) {
+  if (boardMode && sections.length >= BOARD_SECTION_LIMIT) {
+    status("This board is full. Open the sidebar to start another.");
+    return;
+  }
+  const clean = value => value.toLowerCase().replace(/^explain\s+/u, "").replace(/[?!.\s]+$/u, "").trim();
+  const target = clean(topic);
+  const match = [...articles.values()].find(item => [item.id, item.prompt, item.title].some(label => label && clean(label) === target));
+  try {
+    const plan = match ?? localPlan(topic);
+    if (plan && (showExamples || !STUDIO_LESSONS.includes(plan))) {
+      discardIncoming();
+      status("");
+      selectExample(plan);
+    } else post("generate", { topic, sharePublic, context: boardMode ? scene()?.title : undefined });
+  } catch { status("Check the equation, range, or visual description."); }
+}
+
+for (const button of get("starterPrompts").querySelectorAll("[data-topic]")) {
+  button.onclick = () => post("ask", { question: button.dataset.topic });
+}
 
 window.CanvasHost = {
   request(raw) {
     const message = JSON.parse(raw);
     if (message.type === "topic") {
-      const clean = value => value.toLowerCase().replace(/^explain\s+/u, "").replace(/[?!.\s]+$/u, "").trim();
-      const target = clean(message.topic);
-      const match = [...articles.values()].find(item => [item.id, item.prompt, item.title].some(label => label && clean(label) === target));
-      try {
-        const plan = match ?? localPlan(message.topic);
-        if (plan) selectExample(plan);
-        else post("generate", { topic: message.topic, sharePublic: message.sharePublic === true });
-      } catch { status("Check the equation, range, or visual description."); }
+      openTopic(message.topic, message.sharePublic === true);
+    } else if (message.type === "library" && showExamples) {
+      get("libraryButton").click();
+    } else if (message.type === "restoreBoard" && boardMode) {
+      try { restoreBoard(message); } catch { status("This saved board could not be opened."); }
     } else if (message.type === "plan") {
       try { selectExample(message.plan); } catch { status("This visual plan could not be validated."); }
     } else if (message.type === "restore") {
@@ -661,6 +855,15 @@ window.CanvasHost = {
       seek.value = String(elapsed);
       activeSpeech = null; syncCaption(elapsed); appliedFrame(elapsed); checkpoint();
     } else if (message.type === "begin") {
+      if (boardMode) {
+        discardIncoming();
+        if (sections.length >= BOARD_SECTION_LIMIT) return;
+        pause();
+        incoming = { title: message.topic, previous: index, start: book.scenes.length, document: createDocument(), lines: [] };
+        streamId = message.id ?? 0;
+        status("Building a visual for this board…");
+        return;
+      }
       pause(); disposeViewport(); setBrush(""); index = 0; elapsed = 0; book = createDocument(); drawings = new Map();
       vectors = new Map(); vectorUndo = new Map(); edits = []; artwork = new Map(); imageRequest = null; localId = ""; vectorLayer.replaceChildren();
       streamId = message.id ?? 0;
@@ -673,6 +876,7 @@ window.CanvasHost = {
     } else if (message.type === "illustrationResult") {
       applyIllustration(message);
     } else if (message.type === "status") {
+      if (message.failed) discardIncoming();
       status(message.text);
     } else if (message.type === "range" && ticking && activeSpeech) {
       const text = activeSpeech.text;
@@ -692,6 +896,6 @@ if (queries.get("profile") === "1") {
   get("sources").after(button);
 }
 
-selectExample(STUDIO_LESSONS[0], false);
+if (!boardMode) selectExample(STUDIO_LESSONS[0], false);
 restoring = false;
 post("ready");

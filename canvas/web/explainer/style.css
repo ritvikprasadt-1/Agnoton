@@ -105,3 +105,102 @@ dialog form[method=dialog]:not(.dialog-title form) { margin-top: .45rem; }
 @media (max-width: 350px) { main { padding-inline: .65rem; } .library, .transport { gap: .35rem; } }
 
 .stage[data-has-viewport]:not([data-editing]) #content [data-model] { visibility: hidden; }
+
+/* The board reads as one document. Playback and editing share one compact control surface. */
+:root[data-book] {
+  background: #14171d;
+  color: #edebe7;
+  --muted: #b8bbc4;
+  --accent: #a8e3cd;
+  --panel: #20252e;
+  --button: #252a33;
+  --line: #373e4a;
+  --inset: #1a1e25;
+}
+:root[data-book][data-theme=light] {
+  background: #f6f2eb;
+  color: #292b35;
+  --muted: #5f626e;
+  --accent: #156a58;
+  --panel: #fffaf2;
+  --button: #fffaf2;
+  --line: #ded8cc;
+  --inset: #ece7de;
+}
+[data-book] main { max-width: 50rem; padding: 4rem clamp(.8rem, 4vw, 2.2rem) 7.4rem; }
+[data-book] #story { display: grid; gap: 2rem; }
+.board-page, #livePage { min-width: 0; }
+.board-page { padding-top: .85rem; border-top: 1px solid var(--line); }
+.board-page h2, [data-book] #chapter {
+  font-family: Georgia, Cambria, serif;
+  font-weight: 600;
+  letter-spacing: -.025em;
+  font-size: clamp(1.5rem, 5vw, 2.25rem);
+  line-height: 1.12;
+}
+.board-page h2 { margin-bottom: .8rem; }
+.board-page p { margin: .7rem .1rem 0; color: var(--muted); overflow-wrap: anywhere; }
+.board-page .stage { margin-top: .45rem; }
+.board-page svg { width: 100%; display: block; }
+.board-page > button { min-height: 40px; margin-top: .6rem; }
+[data-book] #livePage .scene-heading { gap: .75rem; margin-bottom: .85rem; }
+[data-book] #position { font-size: .76rem; }
+[data-book] .stage { border-radius: .8rem; }
+[data-book] #fit, [data-book] .viewButtons { display: none; }
+[data-book] #modelHint { margin: .55rem 0 0; font-size: .78rem; }
+[data-book] #sources { margin-top: .6rem; }
+[data-book] #sources button { min-height: 36px; }
+[data-book] #hint {
+  position: fixed;
+  z-index: 3;
+  bottom: .45rem;
+  left: 1rem;
+  right: 1rem;
+  background: var(--panel);
+  padding: .65rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+[data-book] #hint:empty, [data-book] .captions:has(#caption:empty) { display: none; }
+[data-book] .captions {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: .72rem max(1rem, calc((100vw - 46rem) / 2));
+}
+[data-book] #caption { color: inherit; font-size: clamp(1rem, 3.8vw, 1.2rem); margin: 0; max-height: 5.75em; overflow: auto; }
+.reading-controls { display: flex; gap: .4rem; align-items: center; margin-bottom: .5rem; }
+[data-book] .reading-controls { position: fixed; top: .55rem; right: .8rem; z-index: 5; }
+.reading-controls > button, .reading-controls > details > summary {
+  border-radius: 2rem;
+  min-width: 48px;
+  text-align: center;
+  background: var(--panel);
+}
+.reading-controls > details > summary { list-style: none; cursor: pointer; font-size: 1.25rem; }
+.reading-controls > details > summary::-webkit-details-marker { display: none; }
+[data-book] .board-actions-panel {
+  position: absolute;
+  top: calc(100% + .35rem);
+  right: 0;
+  width: min(21rem, calc(100vw - 1.6rem));
+  max-height: 68vh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  padding: .65rem;
+}
+[data-book] .transport, [data-book] .lesson-actions, .tools { flex-wrap: wrap; }
+#boardEmpty { padding: min(13vh, 8rem) .1rem 3rem; max-width: 32rem; }
+#boardEmpty h1 { font: 600 clamp(2rem, 8vw, 3rem)/1.05 Georgia, serif; margin: .6rem 0 .7rem; }
+#boardEmpty p { color: var(--muted); max-width: 26rem; }
+.empty-mark { color: var(--accent); font-size: 2rem; }
+#starterPrompts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
+#starterPrompts button { text-align: left; }
+dialog { position: fixed; inset: 8% 0 auto; margin: 0 auto; max-height: 82vh; overflow: auto; }
+dialog[open] { width: min(calc(100vw - 1.5rem), 34rem); }
+dialog .dialog-title { position: sticky; top: -.88rem; z-index: 1; background: var(--panel); padding-bottom: .25rem; }

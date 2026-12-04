@@ -186,15 +186,14 @@ private fun Workspace(
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: Tab.Chat.route
-    var question by rememberSaveable { mutableStateOf<String?>(null) }
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = route == Tab.Chat.route && state.active?.messages?.isNotEmpty() == true) {
+    BackHandler(enabled = route == Tab.Chat.route) {
         nav.open(Tab.History)
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(messages) },
-        bottomBar = { if (route != DOCTOR) WorkspaceBar(route, nav::open) },
+        bottomBar = { if (route != DOCTOR && route != Tab.Canvas.route) WorkspaceBar(route, nav::open) },
     ) { padding ->
         NavHost(
             nav,
@@ -203,7 +202,7 @@ private fun Workspace(
         ) {
             composable(Tab.Chat.route) {
                 val reply by model.reply.collectAsStateWithLifecycle()
-                ChatScreen(state, reply, model, question, { question = null }, { command ->
+                ChatScreen(state, reply, model, null, {}, { command ->
                     openCommand(command, nav, model)
                 }) {
                     topic = it
@@ -211,10 +210,7 @@ private fun Workspace(
                 }
             }
             composable(Tab.Canvas.route) {
-                CanvasScreen(state, model.explainers, topic, { topic = null }, { nav.open(Tab.Chat) }) {
-                    question = it
-                    nav.open(Tab.Chat)
-                }
+                CanvasScreen(state, model, topic, { topic = null }, { nav.open(Tab.Chat) })
             }
             composable(Tab.History.route) {
                 HistoryScreen(state.conversations, model) { id ->

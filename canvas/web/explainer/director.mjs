@@ -1,4 +1,5 @@
 import { BOARD, parseDocument } from "./dsl.mjs";
+import { pendulumLesson } from "./pendulum.mjs";
 
 export const TOOLS = Object.freeze([
   "draw_diagram", "plot_graph", "render_3d_scene", "generate_illustration",
@@ -84,6 +85,10 @@ function toolElement(visual) {
 }
 
 export function compilePlan(plan) {
+  return parseDocument(plan.lines ?? planLines(plan));
+}
+
+export function planLines(plan) {
   if (!Array.isArray(plan?.scenes) || !plan.scenes.length || plan.scenes.length > 7 ||
       typeof plan.title !== "string" || !plan.title.trim() || plan.title.length > 100) {
     throw new Error("Invalid lesson plan");
@@ -101,7 +106,7 @@ export function compilePlan(plan) {
     ];
   });
   lines.push('{"op":"end"}');
-  return parseDocument(lines);
+  return lines;
 }
 
 const shapes = {
@@ -110,6 +115,8 @@ const shapes = {
 };
 const topicId = text => text.toLowerCase().trim();
 export function localPlan(query) {
+  const pendulum = pendulumLesson(query);
+  if (pendulum) return pendulum;
   const text = topicId(query);
   const known = STUDIO_LESSONS.find(item => item.id === text || topicId(item.title) === text);
   if (known) return known;

@@ -1,6 +1,7 @@
 import { axisTicks, plotSamples } from "./plot.mjs";
 import { safeDiagram, illustrate } from "./visual-art.mjs";
 import { arithmetic, math, strokes } from "./vendor.mjs";
+import { pendulumAngle } from "./pendulum.mjs";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
 export const COLOR = { accent: "#8df5cf", text: "#f4f4ff", muted: "#bbc1e2", panel: "#191f37", grid: "#43506d", gold: "#ffca9e" };
@@ -331,11 +332,33 @@ function addRich(group, node, ink) {
   return Promise.resolve();
 }
 
+export function movePendulum(arm, node, time) {
+  const angle = pendulumAngle(node.data.values, time / 1000) * 180 / Math.PI;
+  arm.setAttribute("transform", `rotate(${angle} ${node.w / 2} ${node.h * .16})`);
+}
+
+function paintPendulum(group, node, ink) {
+  const { w, h, data } = node;
+  const x = w / 2, y = h * .16, length = h * .57;
+  const arc = path(`M${x - length / 2} ${y + length * .866} A${length} ${length} 0 0 0 ${x + length / 2} ${y + length * .866}`, COLOR.grid);
+  const arm = el("g", { "data-pendulum": "" });
+  arm.append(path(`M${x} ${y} V${y + length}`, ink), circle(x, y + length, h * .085, "#f5b282", { stroke: "#ffe2bc", "stroke-width": 4 }));
+  group.append(
+    path(`M${x} ${y} V${y + length * 1.16}`, COLOR.grid, { "stroke-dasharray": "9 10" }), arc,
+    arm, circle(x, y, h * .025, ink),
+    label("Length  " + data.values[0] + " m", w * .25, h * .93, 24),
+    label("Release angle  " + data.values[1] + "°", w * .75, h * .93, 24),
+  );
+  movePendulum(arm, node, 0);
+}
+
 export function paint(group, node, sketch = false) {
   const { kind, w, h, label: text, data = {} } = node, ink = node.color || COLOR.accent;
   if (kind === "diagram") {
     try { group.append(safeDiagram(data.svg, w, h)); }
     catch { writeLines(group, "Diagram unavailable", w, h); }
+  } else if (kind === "pendulum") {
+    paintPendulum(group, node, ink);
   } else if (kind === "illustration") {
     illustrate(group, node, el);
   } else if (kind === "model3d") {

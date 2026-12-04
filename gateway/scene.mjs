@@ -21,7 +21,9 @@ export async function readSceneRequest(request) {
     const input = JSON.parse(body + decoder.decode());
     const topic = input?.topic?.trim();
     if (!topic || topic.length > 160 || typeof input.sharePublic !== "boolean") return null;
-    return { topic, sharePublic: input.sharePublic };
+    const context = input.context ?? "";
+    if (typeof context !== "string" || context.length > 160 || (context && input.sharePublic)) return null;
+    return { topic, sharePublic: input.sharePublic, ...(context ? { context } : {}) };
   } catch {
     return null;
   } finally {

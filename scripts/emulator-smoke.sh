@@ -172,7 +172,19 @@ read -r x y checked <<< "$(wait_label "Reduce motion")"
 [[ "$checked" == false ]]
 # The emulator runner disables system animations, which sets WebView's reduced-motion media query.
 adb shell settings put global animator_duration_scale 1
-navigate "Canvas" "New topic"
+navigate "Canvas" "Open boards"
+adb shell input keyevent 4
+wait_label "Your boards" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/board-sidebar.png"
+adb shell input keyevent 4
+tap "Open boards"
+wait_label "Your boards" >/dev/null
+adb shell input keyevent 4
+tap "Ask on this board"
+adb shell input text 'Animate%sa%spulsar%sin%s3D'
+adb shell input keyevent 4
+tap "Send to board"
+wait_label "A lighthouse in space" >/dev/null
 pid="$(adb shell pidof "$play" | tr -d '\r')"
 adb forward tcp:9223 "localabstract:webview_devtools_remote_$pid"
 trap 'adb forward --remove tcp:9223 >/dev/null; adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
@@ -183,12 +195,13 @@ grep -q 'Frame profile' "$evidence_dir/canvas-log.txt"
 
 adb shell am force-stop "$play"
 launch "$play" >/dev/null
-navigate "Canvas" "New topic"
-tap "New topic"
-wait_label "Cached on this phone" >/dev/null
-wait_label "Gateway fixture explainer" >/dev/null
-tap "Gateway fixture explainer"
+navigate "Canvas" "Open boards"
+adb shell input keyevent 4
+wait_label "Your boards" >/dev/null
+wait_label "Pulsar · The cosmic lighthouse" >/dev/null
+tap "Pulsar · The cosmic lighthouse"
 wait_label "Gravity bends the path" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/reopened-board.png"
 [[ "$(grep -c 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
 printf '%s\n' 'The completed fixture explainer reopened from encrypted storage after force-stop.' \
   | tee "$evidence_dir/canvas-persistence.txt"

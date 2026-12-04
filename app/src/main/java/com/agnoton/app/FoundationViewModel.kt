@@ -14,12 +14,14 @@ import com.agnoton.app.brain.STATUS_UNAUTHORIZED
 import com.agnoton.app.brain.StreamChunk
 import com.agnoton.app.brain.pickRoute
 import com.agnoton.app.canvas.Explainers
+import com.agnoton.app.data.Boards
 import com.agnoton.app.data.Conversation
 import com.agnoton.app.data.DeviceSession
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Message
 import com.agnoton.app.data.Preferences
 import com.agnoton.app.data.Role
+import com.agnoton.app.data.boardStore
 import com.agnoton.app.data.foundationStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -47,6 +49,7 @@ class FoundationViewModel(
 ) : AndroidViewModel(application) {
     private val store = application.foundationStore
     internal val explainers by lazy { Explainers(store, viewModelScope) }
+    internal val boards by lazy { Boards(application.boardStore) }
     private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
@@ -69,6 +72,18 @@ class FoundationViewModel(
 
     fun dismissNotice() {
         noticeValue.value = null
+    }
+
+    internal fun writeBoard(action: suspend Boards.() -> Unit) {
+        viewModelScope.launch {
+            try {
+                boards.action()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                noticeValue.value = "Could not save the board. Check available phone storage and try again."
+            }
+        }
     }
 
     fun updatePreferences(change: (Preferences) -> Preferences) {

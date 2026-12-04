@@ -87,7 +87,9 @@ private fun canvasAddress(
     val motion = if (reduceMotion) "reduce" else "default"
     val profile = if (BuildConfig.DEBUG) "1" else "0"
     val theme = if (dark) "dark" else "light"
-    return "$CANVAS_ORIGIN/assets/explainer/index.html?motion=$motion&profile=$profile&theme=$theme"
+    val examples = if (BuildConfig.CANVAS_EXAMPLES) "1" else "0"
+    return "$CANVAS_ORIGIN/assets/explainer/index.html" +
+        "?book=1&examples=$examples&motion=$motion&profile=$profile&theme=$theme"
 }
 
 internal fun WebView.deliver(

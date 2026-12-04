@@ -137,11 +137,13 @@ internal class BrainGateway {
         session: DeviceSession,
         topic: String,
         sharePublic: Boolean,
+        context: String,
     ): Flow<String> {
         val body =
             buildJsonObject {
                 put("topic", topic)
                 put("sharePublic", sharePublic)
+                if (context.isNotBlank()) put("context", context)
             }.toString()
         val media = "application/x-ndjson"
         return readStream(request(session, "/v1/scene", media, body), media) { _, source, emit ->
