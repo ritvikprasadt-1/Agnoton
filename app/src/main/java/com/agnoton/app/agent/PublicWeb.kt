@@ -32,11 +32,8 @@ internal class PublicWeb(
         OkHttpClient
             .Builder()
             .proxy(Proxy.NO_PROXY)
-            .dns { host ->
-                val resolved = Dns.SYSTEM.lookup(host)
-                if (resolved.any { !publicAddress(it) }) throw UnknownHostException("Address is outside the public web")
-                resolved
-            }.followRedirects(false)
+            .dns(PublicDns)
+            .followRedirects(false)
             .followSslRedirects(false)
             .connectTimeout(CONNECT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(REQUEST_SECONDS, TimeUnit.SECONDS)
@@ -94,6 +91,14 @@ internal class PublicWeb(
                 },
             )
         }
+}
+
+private object PublicDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val resolved = Dns.SYSTEM.lookup(hostname)
+        if (resolved.any { !publicAddress(it) }) throw UnknownHostException("Address is outside the public web")
+        return resolved
+    }
 }
 
 private data class Payload(
