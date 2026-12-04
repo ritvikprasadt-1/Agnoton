@@ -63,20 +63,25 @@ async function closeChooser() {
 try {
   await until(() => evaluate("!!window.CanvasHost"), "Canvas runtime");
   await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'A lighthouse in space'"), "offline pulsar lesson");
-  await until(() => evaluate(
-    "!!document.querySelector('#threeLayer canvas') || document.querySelector('#modelHint')?.textContent.startsWith('3D is unavailable')",
-  ), "3D viewport or WebGL fallback");
-  await writeFile(evidence + "/studio-pulsar.png", adb("exec-out", "screencap", "-p"));
-  const angle = await evaluate("document.querySelector('#threeLayer canvas')?.dataset.angle ?? null");
-  if (angle !== null) {
+  const angleExpression = "document.querySelector('[data-has-viewport] #threeLayer canvas')?.dataset.angle";
+  const renderer = await until(() => evaluate(`(() => {
+    const angle = ${angleExpression};
+    if (angle !== undefined) return { angle };
+    const hint = document.querySelector('#modelHint');
+    if (!hint.hidden && hint.textContent.startsWith('3D is unavailable')) return { fallback: true };
+    return null;
+  })()`), "active 3D viewport or WebGL fallback", 25_000);
+  if (!renderer.fallback) {
     await evaluate("document.querySelector('#play').click()");
-    await until(() => evaluate("document.querySelector('#threeLayer canvas').dataset.angle !== " + JSON.stringify(angle)),
-      "3D model animation");
-    await evaluate("document.querySelector('#play').click()");
+    await until(() => evaluate(`(() => {
+      const angle = ${angleExpression};
+      return angle !== undefined && angle !== ${JSON.stringify(renderer.angle)};
+    })()`), "3D model animation");
     console.log("Android WebView rendered an animated Three.js pulsar.");
   } else {
     console.log("Android WebView displayed the bundled 2D fallback for the pulsar.");
   }
+  await writeFile(evidence + "/studio-pulsar.png", adb("exec-out", "screencap", "-p"));
   await host({ type: "topic", topic: "How satellites stay in orbit" });
   await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'Gravity bends the path'"), "offline orbit lesson");
   await writeFile(evidence + "/play-canvas.png", adb("exec-out", "screencap", "-p"));
