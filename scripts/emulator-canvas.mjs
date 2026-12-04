@@ -62,6 +62,9 @@ async function closeChooser() {
 }
 try {
   await until(() => evaluate("!!window.CanvasHost"), "Canvas runtime");
+  assert.equal(await evaluate("new URLSearchParams(location.search).get('motion')"), "default");
+  assert.equal(await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"), false,
+    "the WebView must allow motion for the pulsar animation check");
   await until(() => evaluate("document.querySelector('#chapter')?.textContent === 'A lighthouse in space'"), "offline pulsar lesson");
   const angleExpression = "document.querySelector('[data-has-viewport] #threeLayer canvas')?.dataset.angle";
   const renderer = await until(() => evaluate(`(() => {

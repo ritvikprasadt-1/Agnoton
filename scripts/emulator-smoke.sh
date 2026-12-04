@@ -168,6 +168,10 @@ printf '%s\n' 'The gateway session survived a force-stop and both replies stream
 # Use the debug package only for the fixture-backed flow and WebView profiling.
 navigate "Settings" "Appearance"
 tap "Reduce motion"
+read -r x y checked <<< "$(wait_label "Reduce motion")"
+[[ "$checked" == false ]]
+# The emulator runner disables system animations, which sets WebView's reduced-motion media query.
+adb shell settings put global animator_duration_scale 1
 navigate "Canvas" "New topic"
 pid="$(adb shell pidof "$play" | tr -d '\r')"
 adb forward tcp:9223 "localabstract:webview_devtools_remote_$pid"
