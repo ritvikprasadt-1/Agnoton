@@ -93,6 +93,7 @@ for edition in play power; do
   adb exec-out screencap -p > "$evidence_dir/$edition-welcome.png"
   tap "Get started"
   wait_label "Calculate 24 × 18" >/dev/null
+  wait_label "Dictate" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/$edition-chat.png"
 done
 
@@ -173,6 +174,7 @@ read -r x y checked <<< "$(wait_label "Reduce motion")"
 # The emulator runner disables system animations, which sets WebView's reduced-motion media query.
 adb shell settings put global animator_duration_scale 1
 navigate "Canvas" "Open boards"
+wait_label "Dictate" >/dev/null
 adb shell input keyevent 4
 wait_label "Your boards" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/board-sidebar.png"

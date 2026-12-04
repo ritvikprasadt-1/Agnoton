@@ -841,6 +841,8 @@ window.CanvasHost = {
       openTopic(message.topic, message.sharePublic === true);
     } else if (message.type === "library" && showExamples) {
       get("libraryButton").click();
+    } else if (message.type === "pause") {
+      pause(); checkpoint(true);
     } else if (message.type === "restoreBoard" && boardMode) {
       try { restoreBoard(message); } catch { status("This saved board could not be opened."); }
     } else if (message.type === "plan") {

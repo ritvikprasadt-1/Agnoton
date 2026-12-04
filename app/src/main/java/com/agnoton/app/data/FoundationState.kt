@@ -9,6 +9,15 @@ enum class Appearance { Dark, Light, System }
 enum class BrainMode { Auto, Fast, Smart, Private }
 
 @Serializable
+enum class DictationLanguage(
+    val tag: String,
+    val label: String,
+) {
+    English("en-IN", "English"),
+    Hindi("hi-IN", "Hindi"),
+}
+
+@Serializable
 enum class Role { User, Assistant }
 
 @Serializable
@@ -36,6 +45,8 @@ data class Preferences(
     val mode: BrainMode = BrainMode.Auto,
     val gatewayUrl: String = "",
     val allowCloud: Boolean = false,
+    val dictationLanguage: DictationLanguage = DictationLanguage.English,
+    val systemDictation: Boolean = false,
 )
 
 @Serializable

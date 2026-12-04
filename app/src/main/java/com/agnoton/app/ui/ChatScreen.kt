@@ -56,7 +56,9 @@ import com.agnoton.app.Reply
 import com.agnoton.app.data.BrainMode
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Message
+import com.agnoton.app.data.Preferences
 import com.agnoton.app.data.Role
+import com.agnoton.app.voice.DictationButton
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 import com.agnoton.design.CoreOrb
@@ -119,6 +121,7 @@ internal fun ChatScreen(
                 draft,
                 onDraft = { draft = it.take(MAX_PROMPT_CHARS) },
                 busy = reply != null,
+                prefs = data.preferences,
                 onSend = {
                     routeDraft(draft, { menu = true }, onCommand, onVisualize, model::send)
                     draft = ""
@@ -249,9 +252,11 @@ private fun Composer(
     draft: String,
     onDraft: (String) -> Unit,
     busy: Boolean,
+    prefs: Preferences,
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
+    var voiceStatus by remember { mutableStateOf("") }
     Row(
         modifier = Modifier.fillMaxWidth().padding(AgnotonSpacing.inset),
         horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
@@ -265,6 +270,15 @@ private fun Composer(
             label = { Text("Message") },
             shape = MaterialTheme.shapes.large,
             maxLines = 4,
+            leadingIcon = {
+                DictationButton(prefs, !busy, { voiceStatus = it }) { text -> onDraft("$draft $text".trim()) }
+            },
+            supportingText =
+                if (voiceStatus.isBlank()) {
+                    null
+                } else {
+                    { Text(voiceStatus) }
+                },
         )
         if (busy) {
             Button(onClick = onStop) { Text("Stop") }

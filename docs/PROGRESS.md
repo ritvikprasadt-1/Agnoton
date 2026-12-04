@@ -82,3 +82,7 @@ Canvas opens a continuous document with a persistent composer. Android Back and 
 The offline pendulum solver uses the requested length, launch angle and damping in a small-angle model and generates both the moving bob and its angle plot. Cloud follow-ups pass the current chapter title to the configured gateway with public sharing disabled. Arbitrary new model-authored scenes still require a live gateway.
 
 Chromium verified production-blank startup, new motion for a 2.4 m pendulum, a graph added to the same board, compact chapter dialog bounds, and note and playback restoration after a page reload. Gateway fixtures and local Android Kotlin compilation and detekt passed. Signed release CI and a physical OPPO check are tracked separately.
+
+## Phase 3 voice
+
+The first slice adds permission-gated dictation to Chat and Canvas with English and Hindi settings. Speech fills an editable draft. Canvas pauses narration before listening. The Android recognizer runs on device by default and the optional system path is disabled in Private mode. Physical speech accuracy and timings, wake word and additional speech synthesis engines are open. [Device test steps](spikes/dictation.md)

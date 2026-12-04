@@ -40,6 +40,7 @@ import com.agnoton.app.FoundationViewModel
 import com.agnoton.app.R
 import com.agnoton.app.data.Appearance
 import com.agnoton.app.data.BrainMode
+import com.agnoton.app.data.DictationLanguage
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Preferences
 import com.agnoton.app.effectiveGateway
@@ -89,6 +90,23 @@ internal fun SettingsScreen(
             ) { selected ->
                 model.updatePreferences { it.copy(allowCloud = selected) }
             }
+        }
+        SettingsSection("Voice") {
+            Text("Dictation language", style = MaterialTheme.typography.titleSmall)
+            ChoiceRow(DictationLanguage.entries, prefs.dictationLanguage, { it.label }) { language ->
+                model.updatePreferences { it.copy(dictationLanguage = language) }
+            }
+            SwitchRow(
+                "Use Android system speech service",
+                prefs.systemDictation,
+                enabled = prefs.mode != BrainMode.Private,
+            ) { selected ->
+                model.updatePreferences { it.copy(systemDictation = selected) }
+            }
+            Text(
+                "The system speech service may process audio online. Agnoton uses on-device dictation by default.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         OutlinedButton(onClick = onDoctor, modifier = Modifier.fillMaxWidth()) { Text("Open Doctor") }
     }

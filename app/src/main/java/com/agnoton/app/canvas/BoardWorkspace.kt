@@ -50,7 +50,9 @@ import com.agnoton.app.data.BOARD_SNAPSHOT_LIMIT
 import com.agnoton.app.data.BOARD_TITLE_LIMIT
 import com.agnoton.app.data.BoardLibrary
 import com.agnoton.app.data.FoundationState
+import com.agnoton.app.data.Preferences
 import com.agnoton.app.data.SavedBoard
+import com.agnoton.app.voice.DictationButton
 import com.agnoton.design.AgnotonSpacing
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -159,8 +161,14 @@ internal fun CanvasScreen(
                     }
                 }
             }
-            BoardComposer(draft, { draft = it.take(TOPIC_LIMIT) }, creating || explanation.loading) {
-                start(draft.trim(), false)
+            key(active?.id) {
+                BoardComposer(
+                    draft,
+                    { draft = it.take(TOPIC_LIMIT) },
+                    creating || explanation.loading,
+                    foundation.preferences,
+                    onSpeak = { request = BoardRequest(active?.id, "pause") },
+                ) { start(draft.trim(), false) }
             }
         }
     }
@@ -242,9 +250,12 @@ private fun BoardComposer(
     draft: String,
     onDraft: (String) -> Unit,
     busy: Boolean,
+    prefs: Preferences,
+    onSpeak: () -> Unit,
     onSend: () -> Unit,
 ) {
     val canSend = draft.isNotBlank() && !busy
+    var voiceStatus by remember { mutableStateOf("") }
     OutlinedTextField(
         draft,
         onDraft,
@@ -254,6 +265,15 @@ private fun BoardComposer(
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+        leadingIcon = {
+            DictationButton(prefs, !busy, { voiceStatus = it }, onSpeak) { text -> onDraft("$draft $text".trim()) }
+        },
+        supportingText =
+            if (voiceStatus.isBlank()) {
+                null
+            } else {
+                { Text(voiceStatus) }
+            },
         trailingIcon = {
             IconButton(onClick = onSend, enabled = canSend) { Icon(Icons.AutoMirrored.Filled.Send, "Send to board") }
         },
