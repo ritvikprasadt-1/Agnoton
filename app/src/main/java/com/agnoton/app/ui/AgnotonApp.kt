@@ -211,7 +211,7 @@ private fun Workspace(
                 }
             }
             composable(Tab.Canvas.route) {
-                CanvasScreen(state, model.explainers, topic, { topic = null }, { nav.popBackStack() }) {
+                CanvasScreen(state, model.explainers, topic, { topic = null }, { nav.open(Tab.Chat) }) {
                     question = it
                     nav.open(Tab.Chat)
                 }
