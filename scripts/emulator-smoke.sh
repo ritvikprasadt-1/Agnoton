@@ -87,6 +87,66 @@ capture_failure() {
 }
 trap capture_failure ERR
 
+research_prompt() {
+  tap "Message"
+  adb shell input text "$1"
+  wait_label "${1//%s/ }" >/dev/null
+  adb shell input keyevent 4
+  tap "Send message"
+}
+
+verify_research() {
+  research_prompt 'Who%sis%sElon%sMusk'
+  wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
+  wait_label "Web · Background" >/dev/null
+  tap "Checked steps"
+  for _ in 1 2 3; do
+    if dump && find_label "Verified readable source in headless WebView" >/dev/null; then break; fi
+    adb shell input swipe "$((width/2))" "$((height*2/3))" "$((width/2))" "$((height/5))" 380
+  done
+  wait_label "Verified readable source in headless WebView" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/research-background.png"
+  research_prompt 'Who%sis%sElon%sMusk%sin%svisible%smode'
+  wait_label "Source reader" >/dev/null
+  wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/research-visible.png"
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  research_prompt 'Remember%sI%sprefer%sconcise%sanswers'
+  wait_label "Saved to memory on this phone." >/dev/null
+  for _ in 1 2 3 4; do
+    if dump && ! find_label "Memory saved" >/dev/null; then break; fi
+    sleep 1
+  done
+  research_prompt 'Forget%sconcise%sanswers'
+  wait_label "Forget this memory?" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/memory-approval.png"
+  tap "Cancel"
+  wait_label "Memory kept." >/dev/null
+  printf '%s\n' 'Verified Background headless WebView, Visible reader, and memory approval cancellation.' \
+    | tee "$evidence_dir/research-smoke.txt"
+}
+
+if [[ "${AGNOTON_RESEARCH_ONLY:-false}" == true ]]; then
+  play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk
+  node gateway/testing/emulator-fixture.mjs > "$evidence_dir/gateway-fixture.txt" 2>&1 &
+  fixture_pid=$!
+  trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
+  for _ in 1 2 3 4 5; do
+    if grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"; then break; fi
+    sleep 1
+  done
+  grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"
+  adb reverse tcp:8788 tcp:8788
+  launch "$play" | tee "$evidence_dir/play-research-launch.txt"
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  read -r width height < <(adb shell wm size | tr -d '\r' | awk 'END {split($NF, a, "x"); print a[1], a[2]}')
+  verify_research
+  exit 0
+fi
+
 for edition in play power; do
   package_name=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
   if [[ "$edition" == power ]]; then package_name+=.power; fi
@@ -220,39 +280,4 @@ printf '%s\n' 'The completed fixture explainer reopened from encrypted storage a
 tap "Open boards"
 tap "Back to chat"
 wait_label "Message" >/dev/null
-research_prompt() {
-  tap "Message"
-  adb shell input text "$1"
-  wait_label "${1//%s/ }" >/dev/null
-  adb shell input keyevent 4
-  tap "Send message"
-}
-research_prompt 'Who%sis%sElon%sMusk'
-wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
-wait_label "Web · Background" >/dev/null
-tap "Checked steps"
-for _ in 1 2 3; do
-  if dump && find_label "Verified readable source in headless WebView" >/dev/null; then break; fi
-  adb shell input swipe "$((width/2))" "$((height*2/3))" "$((width/2))" "$((height/5))" 380
-done
-wait_label "Verified readable source in headless WebView" >/dev/null
-adb exec-out screencap -p > "$evidence_dir/research-background.png"
-research_prompt 'Who%sis%sElon%sMusk%sin%svisible%smode'
-wait_label "Source reader" >/dev/null
-wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
-adb exec-out screencap -p > "$evidence_dir/research-visible.png"
-adb shell input keyevent 4
-wait_label "Message" >/dev/null
-research_prompt 'Remember%sI%sprefer%sconcise%sanswers'
-wait_label "Saved to memory on this phone." >/dev/null
-for _ in 1 2 3 4; do
-  if dump && ! find_label "Memory saved" >/dev/null; then break; fi
-  sleep 1
-done
-research_prompt 'Forget%sconcise%sanswers'
-wait_label "Forget this memory?" >/dev/null
-adb exec-out screencap -p > "$evidence_dir/memory-approval.png"
-tap "Cancel"
-wait_label "Memory kept." >/dev/null
-printf '%s\n' 'Verified Background headless WebView, Visible reader, and memory approval cancellation.' \
-  | tee "$evidence_dir/research-smoke.txt"
+verify_research
