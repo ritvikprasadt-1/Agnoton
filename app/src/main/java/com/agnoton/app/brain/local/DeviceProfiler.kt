@@ -6,7 +6,10 @@ import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.StatFs
+import android.os.storage.StorageManager
 import androidx.core.content.edit
+import java.io.File
 
 internal enum class DeviceTier { S, A, B, C }
 
@@ -49,7 +52,7 @@ internal class DeviceProfiler(
             soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else Build.HARDWARE,
             gpuCandidate = context.packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION),
             npuCandidate = null,
-            freeStorage = context.filesDir.usableSpace,
+            freeStorage = allocatableBytes(context, context.filesDir),
             thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) power.currentThermalStatus else null,
             thermalHeadroom =
                 if (readHeadroom && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -87,3 +90,15 @@ private const val A_MIN_RAM = 8
 private const val B_MIN_RAM = 6
 
 private const val FULL_BATTERY_PERCENT = 100
+
+internal fun allocatableBytes(
+    context: Context,
+    directory: File,
+): Long {
+    val storage = context.getSystemService(StorageManager::class.java)
+    return try {
+        storage.getAllocatableBytes(storage.getUuidForPath(directory))
+    } catch (_: java.io.IOException) {
+        StatFs(directory.path).availableBytes
+    }
+}

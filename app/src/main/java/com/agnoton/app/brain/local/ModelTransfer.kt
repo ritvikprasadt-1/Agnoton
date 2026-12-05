@@ -13,7 +13,7 @@ import java.security.MessageDigest
 
 internal class ModelTransfer(
     private val client: OkHttpClient,
-    private val freeBytes: (File) -> Long = { it.usableSpace },
+    private val freeBytes: (File) -> Long,
 ) {
     suspend fun download(
         file: ModelFile,

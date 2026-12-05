@@ -28,7 +28,7 @@ class ModelTransferTest {
                 val bytes = ByteArray(128_000) { (it % 255).toByte() }
                 val file = file(server, bytes)
                 val stage = folder.newFile()
-                val transfer = ModelTransfer(OkHttpClient())
+                val transfer = ModelTransfer(OkHttpClient()) { 8_000_000L }
                 val interruptedResponse = MockResponse().setBody(Buffer().write(bytes))
                 server.enqueue(interruptedResponse.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
                 val interrupted = runCatching { transfer.download(file, stage) {} }
@@ -55,7 +55,8 @@ class ModelTransferTest {
                 val data = "right".encodeToByteArray()
                 server.enqueue(MockResponse().setBody("wrong"))
                 val stage = folder.newFile()
-                val failure = runCatching { ModelTransfer(OkHttpClient()).download(file(server, data), stage) {} }
+                val transfer = ModelTransfer(OkHttpClient()) { 8_000_000L }
+                val failure = runCatching { transfer.download(file(server, data), stage) {} }
                 assertTrue(failure.exceptionOrNull() is ModelTransferFailure)
                 assertFalse(stage.exists())
             }

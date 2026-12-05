@@ -52,9 +52,12 @@ internal fun GuideScreen(
 
     val permissions =
         remember(revision) {
-            listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS).associateWith {
-                context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-            }
+            buildList {
+                add(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }.associateWith { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         }
 
     fun has(permission: String): Boolean = permissions[permission] == true

@@ -27,7 +27,7 @@ internal class ModelManager(
     private val context: Context,
 ) {
     private val folder = File(context.filesDir, "local-brain")
-    private val transfer = ModelTransfer(downloadClient)
+    private val transfer = ModelTransfer(downloadClient) { allocatableBytes(context, it) }
     val catalog: ModelCatalog by lazy { ModelCatalog.read(context) }
 
     fun installed(model: ModelManifest): Boolean =

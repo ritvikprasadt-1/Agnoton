@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -51,6 +52,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.agnoton.app.AgentEffect
 import com.agnoton.app.FoundationViewModel
+import com.agnoton.app.R
 import com.agnoton.app.canvas.CanvasScreen
 import com.agnoton.app.data.Appearance
 import com.agnoton.app.data.FoundationState
@@ -134,7 +136,10 @@ private fun Opening(locked: Boolean) {
         verticalArrangement = Arrangement.Center,
     ) {
         CoreOrb(Modifier.size(AgnotonSize.orb), reduceMotion = locked)
-        Text(if (locked) "Local storage unavailable" else "Agnoton", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            if (locked) "Local storage unavailable" else stringResource(R.string.name_agnoton),
+            style = MaterialTheme.typography.headlineMedium,
+        )
         if (locked) Text("Close and reopen Agnoton to try again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -256,9 +261,9 @@ private fun Workspace(
             state.preferences,
             close = { showCompanion = false },
             send = { input ->
+                model.send(input)
                 showCompanion = false
                 nav.open(Tab.Chat)
-                model.send(input)
             },
             canvas = { input ->
                 showCompanion = false
