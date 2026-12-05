@@ -51,7 +51,7 @@ internal data class DeviceSnapshot(
     val sensitive: Boolean,
     val complete: Boolean,
 ) {
-    fun find(resource: String): DeviceNode? = nodes.values.singleOrNull { it.resId == resource && "enabled" in it.flags }
+    fun find(resId: String): DeviceNode? = nodes.values.singleOrNull { it.resId == resId && "enabled" in it.flags }
 }
 
 internal data class SnapshotDiff(

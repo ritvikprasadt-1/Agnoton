@@ -48,7 +48,7 @@ class VisibleControlService : AccessibilityService() {
                 ?: failed("The device action timed out. Check the app before retrying.")
         } finally {
             active = null
-            windowManager.removeViewImmediate(stop)
+            if (stop.isAttachedToWindow) windowManager.removeViewImmediate(stop)
         }
     }
 

@@ -168,7 +168,8 @@ private class RawTree(
             val remaining = SCAN_LIMIT - nodes.size - pending.size
             if (node.childCount > remaining) complete = false
             repeat(node.childCount.coerceAtMost(remaining)) { index ->
-                node.getChild(index)?.let { pending.addLast("$path.$index" to it) }
+                val child = node.getChild(index)
+                if (child == null) complete = false else pending.addLast("$path.$index" to child)
             }
         }
         fullScan = complete

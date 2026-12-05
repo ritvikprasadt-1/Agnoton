@@ -74,7 +74,7 @@ internal fun DeviceScreen(
     }
 
     ReadingColumn {
-        TextButton(onClick = onBack) { Text("Back to Settings") }
+        TextButton(onClick = onBack) { Text("Back") }
         Text("Device control", style = MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap)) {
             DeviceMode.entries.forEach { item ->
