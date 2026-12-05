@@ -1,0 +1,61 @@
+Agnoton 0.8.1 preview, commit 8830d5b
+CI run 47515082318, Android 16 sdk_gphone64_x86_64
+
+Android, Canvas and gateway jobs passed.
+Both signed release APKs passed signature and 16 KiB ZIP alignment verification.
+Play: 50,677,356 bytes. Power: 50,696,356 bytes.
+
+Play debug airplane-mode result:
+Airplane mode verified local arithmetic, reminder, saved explainer, Builder preview and Today.
+The arithmetic response was 432. The emulator recorded reminder creation.
+The saved 3D explainer reopened after force-stop. Wi-Fi and mobile data were disabled.
+
+Five Play debug cold launches in milliseconds: 1943 1931 1720 1868 1862
+Median: 1868 ms
+Startup memory without a model: 78309 KiB PSS, 181836 KiB RSS.
+ART ProfileInstaller SAVE_PROFILE: result=12. App processes flushed profiles in 89 ms.
+The dumped trace contained 1660 app-owned rules.
+
+Raw evidence:
+https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47515082318/artifacts/15930877184
+
+The pinned model's repository metadata returned the exact revision, SHA-256 and size
+expected by the app. Hashing the full download in the workspace matched the pin:
+327625a06971d1333da38549f7680e30ced80a6e
+8e2834da211b439751af968ed650febdde5a8cb8d88bc6c1a3059f049caa5c2e
+373719040 bytes.
+
+Real microphone input, offline TTS playback, local model inference, due notification
+delivery in the offline demo and a Termux command callback still need phone testing.
+
+Agnoton 0.8.2, local build of commit 1865890
+
+Gradle assemblePlayRelease and assemblePowerRelease passed.
+Both APKs report versionCode 13, minSdk 26 and targetSdk 36.
+Both verified with the Android Debug test signer and zipalign -c -P 16 4.
+The Play package excludes the AccessibilityService.
+R8 retained MainActivity.onCreate in the ART profile for both editions.
+Both ZIP entries assets/dexopt/baseline.prof exactly match AGP's compiled output.
+Play: 5488 bytes of profile and 708 bytes of metadata.
+Power: 5490 bytes of profile and 719 bytes of metadata.
+
+The separate Android 14 and Android 16 device fixture jobs passed 30/30 each.
+Both verified sensitive-screen rejection and that the synthetic private field was absent
+from Android logs. The fixture rejects unavailable Background device mode.
+https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47516466340
+
+The two 0.8.2 APKs from CI run 47516601449 independently passed signature and
+16 KiB alignment verification. Both contain the compiled startup profile.
+Play: 50,677,356 bytes
+7707045719abd405ca857626e7305018e6ac87a43d3e2a7500cb0ff5f5fbc668
+Power: 50,696,356 bytes
+3245f9cfe4066f4e73f0161251a6c4de9d4b01ebf4b322f15a8f002bba24e0f8
+
+Android 16 release smoke, CI run 47516601449:
+Signed Play and Power verified local arithmetic in airplane mode.
+Signed Play also verified reminder creation, saved explainer, Builder preview and Today.
+Fresh-install launch: Play 2545 ms, Power 5488 ms.
+Five Play process cold starts after the airplane-mode checks: 1116 1167 1034 987 1024 ms.
+Median: 1034 ms. Startup memory without the model: 25292 KiB PSS, 131912 KiB RSS.
+Both Gradle check and release lint tasks passed, alongside the Canvas and gateway jobs.
+https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47516601449/artifacts/15931354181

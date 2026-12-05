@@ -1,0 +1,3 @@
+# 0013 Startup baseline profile
+
+Ship app-owned ART startup rules alongside the AndroidX dependency profiles. The input comes from an Android 16 emulator trace recorded with the 0.8.1 debug preview after five cold launches. Keep the startup-marked activity, chat, state and design rules and omit compiler-generated external synthetic lambdas. Shared rules belong in `app/src/main/baseline-prof.txt` so AGP and R8 compile them for both editions. Store the trace in CI evidence and measure any startup benefit on paired production builds on a physical phone. [Capture artifact](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47515082318/artifacts/15930877184)
