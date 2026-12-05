@@ -98,7 +98,7 @@ try {
   assert.ok(await page.locator("#caption mark").textContent());
   await page.locator("#play").click();
   await event("pause");
-  await page.locator("summary").click();
+  await page.locator("#drawingControls > summary").click();
   await page.locator("#quiz").click();
   assert.match(await page.locator("#question").textContent(), /gravity bends the path/);
   await page.locator("#reveal").click();
@@ -150,7 +150,7 @@ try {
   await page.locator("#share").click();
   await event("videoEnd");
   assert.equal(await page.evaluate(() => window.events.filter(e => e.type === "videoFrame").length), 24);
-  await page.locator("summary").click();
+  await page.locator("#drawingControls > summary").click();
 
   await host({ type: "topic", topic: "What is a pulsar animated?", sharePublic: false });
   await page.locator("#threeLayer canvas").waitFor({ timeout: 15000 });
@@ -159,7 +159,7 @@ try {
   await page.waitForFunction(angle => document.querySelector("#threeLayer canvas")?.dataset.angle !== angle, initialAngle);
   await page.locator("#play").click();
   await page.locator("#rotateRight").click();
-  await page.locator("summary").click();
+  await page.locator("#drawingControls > summary").click();
   await page.locator("#modelExport").click();
   await event("export", "GLB");
   const glb = await page.evaluate(() => window.events.find(e => e.format === "GLB").data);
@@ -183,6 +183,47 @@ try {
   await event("profile");
   const profile = await page.evaluate(() => window.events.find(e => e.type === "profile"));
   assert.ok(profile.frames > 0 && Number.isFinite(Number(profile.p95)), JSON.stringify(profile));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(consoleErrors, []);
+  assert.deepEqual(failed, []);
+  assert.deepEqual(outbound, []);
+  // Exercise the production canvas at a compact phone width.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(url + "/index.html?book=1&theme=light");
+  await event("ready");
+  assert.ok(await page.locator("#boardEmpty").isVisible());
+  assert.equal(await page.locator("#library option").count(), 0);
+  await host({ type: "topic", topic: "Animate a 2.4 metre pendulum at 19 degrees" });
+  const arm = page.locator("#content [data-pendulum]");
+  const initial = await arm.getAttribute("transform");
+  await page.locator("#play").click();
+  await page.waitForFunction(value => document.querySelector("#content [data-pendulum]").getAttribute("transform") !== value, initial);
+  await page.locator("#play").click();
+  await page.screenshot({ path: evidence + "/new-pendulum.png" });
+  await host({ type: "topic", topic: "Plot 1/x from -4 to 4" });
+  assert.equal(await page.locator("#story article").count(), 3);
+  assert.equal(await page.locator("#chapter").textContent(), "y = 1/x");
+  await page.locator("#boardActions > summary").click();
+  await page.locator("#toc").click();
+  const panel = await page.locator("#chapterDialog").boundingBox();
+  assert.ok(panel && panel.width <= 320 && panel.height > 100 && panel.y + panel.height <= 640, JSON.stringify(panel));
+  await page.getByRole("button", { name: "A swing losing energy", exact: true }).click();
+  await page.locator("#boardActions > summary").click();
+  await page.locator("#drawingControls > summary").click();
+  await page.locator("#note").click();
+  await page.locator("#noteValue").fill("Pendulum note survives");
+  await page.locator("#noteDialog button[value=add]").click();
+  await page.waitForFunction(() => window.events.some(item =>
+    item.type === "boardChanged" && item.snapshot.includes("Pendulum note survives")));
+  const saved = await page.evaluate(() => window.events.findLast(item => item.type === "boardChanged").snapshot);
+  await page.reload();
+  await event("ready");
+  await host({ type: "restoreBoard", snapshot: saved, page: 0, elapsed: 3500 });
+  assert.equal(await page.locator("#story article").count(), 3);
+  assert.equal(await page.locator("#annotations text").textContent(), "Pendulum note survives");
+  assert.equal(await page.locator("#seek").inputValue(), "3500");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await page.screenshot({ path: evidence + "/restored-board.png", fullPage: true });
   assert.deepEqual(errors, []);
   assert.deepEqual(consoleErrors, []);
   assert.deepEqual(failed, []);

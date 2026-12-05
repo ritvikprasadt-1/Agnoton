@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         styleSystemBars(dark = true)
         setContent { AgnotonApp(model, onTheme = ::styleSystemBars) }
+        model.bindReaderHost(findViewById(android.R.id.content))
     }
 
     private fun styleSystemBars(dark: Boolean) {

@@ -115,7 +115,7 @@ internal class BrainGateway {
         messages: List<Message>,
     ): Flow<StreamChunk> {
         val turns =
-            messages.takeLast(HISTORY_TURNS).map {
+            messages.filterNot(Message::localOnly).takeLast(HISTORY_TURNS).map {
                 ChatTurn(if (it.role == Role.User) "user" else "assistant", it.text)
             }
         val payload = ChatRequest(turns, if (mode == BrainMode.Smart) "agnoton-smart" else "agnoton-fast")
@@ -137,11 +137,13 @@ internal class BrainGateway {
         session: DeviceSession,
         topic: String,
         sharePublic: Boolean,
+        context: String,
     ): Flow<String> {
         val body =
             buildJsonObject {
                 put("topic", topic)
                 put("sharePublic", sharePublic)
+                if (context.isNotBlank()) put("context", context)
             }.toString()
         val media = "application/x-ndjson"
         return readStream(request(session, "/v1/scene", media, body), media) { _, source, emit ->

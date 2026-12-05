@@ -35,7 +35,7 @@ const model = object({
     color,
   }, ["shape", "position", "scale", "color"]), 18, 1),
 }, ["type"]);
-const extraKinds = ["model3d", "diagram", "illustration"];
+const extraKinds = ["model3d", "diagram", "illustration", "pendulum"];
 
 const data = object({
   values: array(number, 40, 1),
@@ -124,6 +124,12 @@ function validateElement(node) {
   }
   if (kind === "diagram" && !fields.svg) reject("SVG diagram required");
   if (kind === "illustration" && !fields.composition) reject("illustration composition required");
+  if (kind === "pendulum") {
+    const [length, angle, damping] = fields.values ?? [];
+    if (fields.values?.length !== 3 || length < .1 || length > 8 || angle < 1 || angle > 30 || damping < 0 || damping > .75) {
+      reject("invalid pendulum parameters");
+    }
+  }
   if ((kind === "math" || kind === "plot") && !fields.formula) reject("formula required");
   if (fields.expression || fields.linear) {
     if (kind !== "math" || (fields.expression && fields.linear)) reject("invalid computation");

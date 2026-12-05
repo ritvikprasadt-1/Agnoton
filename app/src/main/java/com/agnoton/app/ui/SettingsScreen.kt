@@ -40,21 +40,28 @@ import com.agnoton.app.FoundationViewModel
 import com.agnoton.app.R
 import com.agnoton.app.data.Appearance
 import com.agnoton.app.data.BrainMode
+import com.agnoton.app.data.DictationLanguage
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Preferences
+import com.agnoton.app.data.ResearchMode
+import com.agnoton.app.data.TrustLevel
 import com.agnoton.app.effectiveGateway
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 
 @Composable
+@Suppress("LongMethod")
 internal fun SettingsScreen(
     prefs: Preferences,
     model: FoundationViewModel,
     onDoctor: () -> Unit,
+    onMemory: () -> Unit,
+    onDevice: () -> Unit,
 ) {
     var address by rememberSaveable(prefs.gatewayUrl) { mutableStateOf(prefs.gatewayUrl) }
     ReadingColumn {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        OutlinedButton(onClick = onDevice, modifier = Modifier.fillMaxWidth()) { Text("Device control") }
         SettingsSection("Appearance") {
             ChoiceRow(Appearance.entries, prefs.appearance, { it.name }) { theme ->
                 model.updatePreferences { it.copy(appearance = theme) }
@@ -89,6 +96,44 @@ internal fun SettingsScreen(
             ) { selected ->
                 model.updatePreferences { it.copy(allowCloud = selected) }
             }
+        }
+        SettingsSection("Web research") {
+            SwitchRow(
+                "Allow public web lookup",
+                prefs.allowWeb,
+                enabled = prefs.mode != BrainMode.Private,
+            ) { selected ->
+                model.updatePreferences { it.copy(allowWeb = selected) }
+            }
+            Text("Search uses English Wikipedia. Private mode keeps research offline.")
+            ChoiceRow(ResearchMode.entries, prefs.researchMode, { it.name }) { mode ->
+                model.updatePreferences { it.copy(researchMode = mode) }
+            }
+        }
+        SettingsSection("Trust and approvals") {
+            ChoiceRow(TrustLevel.entries, prefs.trust, { it.name }) { level ->
+                model.updatePreferences { it.copy(trust = level) }
+            }
+            Text("Cautious asks before each share. Other levels reuse allowed scopes. Deletion always asks.")
+            OutlinedButton(onClick = model::clearShareGrants) { Text("Clear share approvals") }
+            OutlinedButton(onClick = onMemory) { Text("Open Memory") }
+        }
+        SettingsSection("Voice") {
+            Text("Dictation language", style = MaterialTheme.typography.titleSmall)
+            ChoiceRow(DictationLanguage.entries, prefs.dictationLanguage, { it.label }) { language ->
+                model.updatePreferences { it.copy(dictationLanguage = language) }
+            }
+            SwitchRow(
+                "Use Android system speech service",
+                prefs.systemDictation,
+                enabled = prefs.mode != BrainMode.Private,
+            ) { selected ->
+                model.updatePreferences { it.copy(systemDictation = selected) }
+            }
+            Text(
+                "The system speech service may process audio online. Agnoton uses on-device dictation by default.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         OutlinedButton(onClick = onDoctor, modifier = Modifier.fillMaxWidth()) { Text("Open Doctor") }
     }

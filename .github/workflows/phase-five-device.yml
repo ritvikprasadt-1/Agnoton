@@ -1,0 +1,104 @@
+name: Device control qualification
+
+on:
+  push:
+    branches: [main, studio]
+    paths:
+      - '.github/workflows/phase-five-device.yml'
+      - 'app/src/**/device/**'
+      - 'app/src/**/AndroidManifest.xml'
+      - 'app/src/power/res/**'
+      - 'app/src/main/java/com/agnoton/app/ui/DeviceScreen.kt'
+      - 'scripts/device-qualification.sh'
+  pull_request:
+    branches: [main, studio]
+    paths:
+      - '.github/workflows/phase-five-device.yml'
+      - 'app/src/**/device/**'
+      - 'app/src/**/AndroidManifest.xml'
+      - 'app/src/power/res/**'
+      - 'app/src/main/java/com/agnoton/app/ui/DeviceScreen.kt'
+      - 'scripts/device-qualification.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Build fixture and verify both release editions
+        run: >-
+          ./gradlew --console=plain -Pphase0SmokeSigning=true -PagnotonCanvasPreview=true
+          :app:assemblePowerDebug :app:assemblePlayRelease :app:assemblePowerRelease
+          :app:testPlayDebugUnitTest :app:testPowerDebugUnitTest
+          :app:lintPlayRelease :app:lintPowerRelease :app:ktlintCheck :app:detekt
+      - name: Validate Power and Play manifest boundaries
+        run: |
+          mkdir -p build/device-manifests
+          for edition in power play; do
+            apk="app/build/outputs/apk/$edition/release/app-$edition-release.apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > "build/device-manifests/$edition.txt"
+            if grep -q 'DeviceInstrumentation' "build/device-manifests/$edition.txt"; then exit 1; fi
+          done
+          grep -q 'com.agnoton.app.device.VisibleControlService' build/device-manifests/power.txt
+          ! grep -q 'BIND_ACCESSIBILITY_SERVICE' build/device-manifests/play.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: device-fixture
+          path: app/build/outputs/apk/power/debug/app-power-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agnoton-power
+          path: app/build/outputs/apk/power/release/app-power-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agnoton-play
+          path: app/build/outputs/apk/play/release/app-play-release.apk
+
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: device-fixture
+          path: build/device-fixture
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          script: bash scripts/device-qualification.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-evidence-api-${{ matrix.api }}
+          path: build/device-evidence

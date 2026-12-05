@@ -11,10 +11,25 @@
 </head>
 <body>
   <main aria-label="Visual explainer">
-    <div class="library">
+    <div class="library" hidden>
       <select hidden id="library" aria-label="Lesson"></select>
       <button id="libraryButton" aria-haspopup="dialog"><span id="lessonTitle"></span><span class="chevron" aria-hidden="true">⌄</span></button>
       <button id="chapters" aria-label="Chapters">Chapters</button>
+    </div>
+    <section id="boardEmpty" hidden>
+      <div class="empty-mark" aria-hidden="true">✧</div>
+      <h1>A board for your next idea</h1>
+      <p>Ask for a visual explanation, plot an equation, or sketch out a model.</p>
+      <div id="starterPrompts">
+        <button data-topic="Animate a pendulum with air resistance">Animate a pendulum</button>
+        <button data-topic="Plot sin(x) from -6 to 6">Plot a sine wave</button>
+      </div>
+    </section>
+    <section id="story" aria-label="Board pages"></section>
+    <article id="livePage">
+    <div class="scene-heading">
+      <h2 id="chapter"></h2>
+      <span id="position"></span>
     </div>
     <div class="stage">
       <svg id="board" viewBox="0 0 960 540" role="group" aria-label="Interactive visual canvas">
@@ -34,18 +49,20 @@
       </div>
       <button class="fit" id="fit" title="Reset view">Fit</button>
     </div>
-    <section class="captions" aria-label="Scene narration">
-      <div class="scene-heading">
-        <h2 id="chapter"></h2>
-        <span id="position"></span>
-      </div>
-      <p id="caption"></p>
       <p id="modelHint" hidden></p>
-      <p id="hint" role="status" aria-live="polite"></p>
+      <div id="sources" aria-label="Sources"></div>
+    </article>
+    <section class="captions" aria-label="Scene narration">
+      <p id="caption"></p>
     </section>
+    <p id="hint" role="status" aria-live="polite"></p>
+    <div id="readingControls" class="reading-controls">
+      <button id="play" aria-label="Play narration">Play</button>
+      <details id="boardActions">
+        <summary aria-label="Board tools">⋯</summary>
+        <div class="board-actions-panel">
     <div class="transport" aria-label="Playback controls">
       <button id="prev" aria-label="Previous scene">‹</button>
-      <button class="primary" id="play">Play</button>
       <button id="next" aria-label="Next scene">›</button>
       <button id="replay" aria-label="Replay scene">↺</button>
       <button id="rate" aria-label="Playback speed" aria-pressed="false">1×</button>
@@ -53,11 +70,12 @@
     <label class="sr-only" for="seek">Scene playback position</label>
     <input id="seek" type="range" min="0" value="0" step="50">
     <div class="lesson-actions">
-      <button id="featured">Pulsar in 3D</button>
+      <button id="featured" hidden>Pulsar in 3D</button>
+      <button id="toc" aria-haspopup="dialog">Chapters</button>
       <button id="transcript" aria-haspopup="dialog">Transcript</button>
     </div>
-    <details>
-      <summary>Canvas tools</summary>
+    <details id="drawingControls">
+      <summary>Draw and share</summary>
       <div class="tools">
         <button id="draw" aria-pressed="false">Draw</button>
         <button id="rectTool" aria-pressed="false">Box</button>
@@ -70,6 +88,7 @@
         <button id="zoomOut" aria-label="Zoom out">−</button>
       </div>
       <div class="tools">
+        <button id="resetView">Reset view</button>
         <button id="deep">Go deeper</button>
         <button id="quiz">Quiz me</button>
       </div>
@@ -81,7 +100,9 @@
         <button id="imageProvider" hidden>Generate with image model</button>
       </div>
     </details>
-    <div id="sources" aria-label="Sources"></div>
+        </div>
+      </details>
+    </div>
   </main>
   <dialog id="libraryDialog" aria-label="Lesson library">
     <div class="dialog-title"><strong>Lesson library</strong><form method="dialog"><button aria-label="Close library">×</button></form></div>

@@ -90,7 +90,7 @@ try {
   await writeFile(evidence + "/play-canvas.png", adb("exec-out", "screencap", "-p"));
   assert.ok(await evaluate("document.querySelector('#content > g') !== null"));
   await evaluate("document.querySelector('#next').click()");
-  assert.equal(await evaluate("document.querySelector('#position').textContent"), "2 / 3");
+  assert.equal(await evaluate("document.querySelector('#position').textContent"), "5 / 6");
   await evaluate("document.querySelector('#prev').click()");
 
 
@@ -103,7 +103,7 @@ try {
   console.log(profile);
 
   await host({ type: "topic", topic: "Gateway fixture explainer", sharePublic: false });
-  await until(() => evaluate("document.querySelector('#library').value === 'custom' && document.querySelector('#position').textContent === '1 / 3'"), "streamed scene");
+  await until(() => evaluate("document.querySelector('#position').textContent === '7 / 9'"), "streamed scene");
   const final = await evaluate("document.querySelector('#chapter').textContent");
   assert.equal(final, "Gravity bends the path");
   console.log("Gateway fixture rendered three validated scenes through the backup provider.");

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 evidence_dir="build/phase0-smoke"
 ui_dump="$evidence_dir/current.xml"
@@ -67,10 +67,15 @@ launch() {
 }
 
 navigate() {
-  local tab="$1" marker="$2"
+  local tab="$1" marker="$2" bounds x y checked
   for _ in 1 2 3 4; do
-    if dump && find_label "$marker" >/dev/null; then return 0; fi
-    tap "$tab" || return 1
+    if dump; then
+      if find_label "$marker" >/dev/null; then return 0; fi
+      if bounds="$(find_label "$tab")"; then
+        read -r x y checked <<< "$bounds"
+        adb shell input tap "$x" "$y"
+      fi
+    fi
     sleep 1
   done
   wait_label "$marker" >/dev/null
@@ -78,9 +83,86 @@ navigate() {
 
 capture_failure() {
   adb exec-out screencap -p > "$evidence_dir/failure.png" || true
-  adb logcat -d -s AndroidRuntime:E AgnotonCanvas:I > "$evidence_dir/failure-log.txt" || true
+  adb logcat -d -s AndroidRuntime:E AgnotonCanvas:I AgnotonResearch:D > "$evidence_dir/failure-log.txt" || true
 }
 trap capture_failure ERR
+
+research_prompt() {
+  tap "Message"
+  sleep 1
+  adb shell input text "$1"
+  if ! wait_label "${1//%s/ }" >/dev/null; then
+    adb shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_A
+    adb shell input keyevent KEYCODE_DEL
+    adb shell input text "$1"
+    wait_label "${1//%s/ }" >/dev/null
+  fi
+  adb shell input keyevent 4
+  tap "Send message"
+}
+
+verify_research() {
+  local headless=false
+  research_prompt 'Who%sis%sElon%sMusk'
+  wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
+  wait_label "Web · Background" >/dev/null
+  tap "Checked steps"
+  for _ in 1 2 3; do
+    if dump; then
+      if find_label "Verified readable source in headless WebView" >/dev/null; then
+        headless=true
+        break
+      fi
+      if find_label "Verified readable source in text reader" >/dev/null; then break; fi
+    fi
+    adb shell input swipe "$((width/2))" "$((height*2/3))" "$((width/2))" "$((height/5))" 380
+  done
+  adb exec-out screencap -p > "$evidence_dir/research-background.png"
+  research_prompt 'Who%sis%sElon%sMusk%sin%svisible%smode'
+  wait_label "Source reader" >/dev/null
+  wait_label "Elon Musk leads Tesla and SpaceX." >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/research-visible.png"
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  research_prompt 'Remember%sI%sprefer%sconcise%sanswers'
+  wait_label "Saved to memory on this phone." >/dev/null
+  for _ in 1 2 3 4; do
+    if dump && ! find_label "Memory saved" >/dev/null; then break; fi
+    sleep 1
+  done
+  research_prompt 'Forget%sconcise%sanswers'
+  wait_label "Forget this memory?" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/memory-approval.png"
+  tap "Cancel"
+  wait_label "Memory kept." >/dev/null
+  if [[ "$headless" != true ]]; then
+    printf '%s\n' 'Verified a Background answer, Visible reader and memory approval. Background did not verify the WebView.' \
+      | tee "$evidence_dir/research-smoke.txt"
+    return 1
+  fi
+  printf '%s\n' 'Verified Background headless WebView, Visible reader, and memory approval cancellation.' \
+    | tee "$evidence_dir/research-smoke.txt"
+}
+
+if [[ "${AGNOTON_RESEARCH_ONLY:-false}" == true ]]; then
+  play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk
+  node gateway/testing/emulator-fixture.mjs > "$evidence_dir/gateway-fixture.txt" 2>&1 &
+  fixture_pid=$!
+  trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
+  for _ in 1 2 3 4 5; do
+    if grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"; then break; fi
+    sleep 1
+  done
+  grep -q 'Emulator fixture ready' "$evidence_dir/gateway-fixture.txt"
+  adb reverse tcp:8788 tcp:8788
+  launch "$play" | tee "$evidence_dir/play-research-launch.txt"
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  read -r width height < <(adb shell wm size | tr -d '\r' | awk 'END {split($NF, a, "x"); print a[1], a[2]}')
+  verify_research
+  exit 0
+fi
 
 for edition in play power; do
   package_name=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
@@ -93,6 +175,7 @@ for edition in play power; do
   adb exec-out screencap -p > "$evidence_dir/$edition-welcome.png"
   tap "Get started"
   wait_label "Calculate 24 × 18" >/dev/null
+  wait_label "Dictate" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/$edition-chat.png"
 done
 
@@ -146,6 +229,7 @@ navigate "Chat" "Message"
 trap 'adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
 send_prompt() {
   tap "Message"
+  sleep 1
   adb shell input text "$1"
   wait_label "${1//%s/ }" >/dev/null
   adb shell input keyevent 4
@@ -172,7 +256,20 @@ read -r x y checked <<< "$(wait_label "Reduce motion")"
 [[ "$checked" == false ]]
 # The emulator runner disables system animations, which sets WebView's reduced-motion media query.
 adb shell settings put global animator_duration_scale 1
-navigate "Canvas" "New topic"
+navigate "Canvas" "Open boards"
+wait_label "Dictate" >/dev/null
+adb shell input keyevent 4
+wait_label "Your boards" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/board-sidebar.png"
+adb shell input keyevent 4
+tap "Open boards"
+wait_label "Your boards" >/dev/null
+adb shell input keyevent 4
+tap "Ask on this board"
+adb shell input text 'Animate%sa%spulsar%sin%s3D'
+adb shell input keyevent 4
+tap "Send to board"
+wait_label "A lighthouse in space" >/dev/null
 pid="$(adb shell pidof "$play" | tr -d '\r')"
 adb forward tcp:9223 "localabstract:webview_devtools_remote_$pid"
 trap 'adb forward --remove tcp:9223 >/dev/null; adb reverse --remove tcp:8788 >/dev/null; kill "$fixture_pid" 2>/dev/null || true' EXIT
@@ -183,12 +280,22 @@ grep -q 'Frame profile' "$evidence_dir/canvas-log.txt"
 
 adb shell am force-stop "$play"
 launch "$play" >/dev/null
-navigate "Canvas" "New topic"
-tap "New topic"
-wait_label "Cached on this phone" >/dev/null
-wait_label "Gateway fixture explainer" >/dev/null
-tap "Gateway fixture explainer"
+navigate "Canvas" "Open boards"
+wait_label "Pulsar · The cosmic lighthouse" >/dev/null
+wait_label "7 / 9" >/dev/null
+adb shell input keyevent 4
+wait_label "Your boards" >/dev/null
+wait_label "Rename" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/restored-sidebar.png"
+adb shell input keyevent 4
+wait_label "Open boards" >/dev/null
 wait_label "Gravity bends the path" >/dev/null
+adb exec-out screencap -p > "$evidence_dir/reopened-board.png"
 [[ "$(grep -c 'POST /v1/scene 200 backup' "$evidence_dir/gateway-fixture.txt")" == 1 ]]
 printf '%s\n' 'The completed fixture explainer reopened from encrypted storage after force-stop.' \
   | tee "$evidence_dir/canvas-persistence.txt"
+
+tap "Open boards"
+tap "Back to chat"
+wait_label "Message" >/dev/null
+verify_research

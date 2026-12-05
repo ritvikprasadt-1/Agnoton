@@ -49,6 +49,15 @@ const env = {
 
 const gateway = createServer(async (request, response) => {
   try {
+    if (request.method === "GET" && request.url.startsWith("/research/")) {
+      const path = new URL(request.url, "http://127.0.0.1").pathname;
+      const data = path.endsWith("/search/page")
+        ? { pages: [{ title: "Elon Musk", key: "Elon_Musk", description: "Industrialist" }] }
+        : { title: "Elon Musk", extract: "Elon Musk leads Tesla and SpaceX." };
+      console.log("GET", path, 200);
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
+      return;
+    }
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const result = await worker.fetch(

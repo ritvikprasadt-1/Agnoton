@@ -155,7 +155,9 @@ async function explain(request, env, key, now, settings) {
 
   const messages = [
     { role: "system", content: scenePrompt },
-    { role: "user", content: JSON.stringify({ topic: article?.title ?? input.topic, evidence: article?.evidence ?? null }) },
+    { role: "user", content: JSON.stringify({
+      topic: article?.title ?? input.topic, evidence: article?.evidence ?? null, ...(input.context ? { context: input.context } : {}),
+    }) },
   ];
   const relay = await proxyCompletion(messages, upstreams(env, settings.smart), 3600);
   if (!relay.ok) return relay;

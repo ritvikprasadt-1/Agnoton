@@ -74,3 +74,37 @@ The browser exercised the 20 original lessons, the searchable picker, drawing an
 The animated pulsar measured 59.7 fps over 180 frames in desktop Chromium, with a 16.8 ms 95th-percentile frame interval. The Play preview is version 0.3.0, build 4, and its APK signature verified. Install it on a phone by extracting `app-play-release.apk` from the ZIP, then open **Canvas → Pulsar** and tap **Play**. Actual WebGL support, performance and accessibility on the OPPO CPH2495 running Android 15 still need a device check. [Play preview ZIP](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47298374522/artifacts/15822279098)
 
 Android, Canvas and gateway CI passed for the Studio app. The Android 16 x86_64 emulator installed both signed editions and verified the Commands menu, Back to history, preference and chat persistence, fixture-backed streaming and the animated Three.js pulsar. The first bundled scene was ready after 788 ms. The 2D orbit lesson ran at 57.7 fps with a 16.7 ms 95th-percentile frame interval. Android shared SVG, PNG, PDF, GIF and MP4. FFmpeg decoded all 24 frames from each exported clip. The streamed fixture lesson reopened from encrypted storage after force-stop. Cold launches took 2,589 ms for Play and 1,942 ms for Power, above the 1,500 ms target in this run. [CI run](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47301473083) · [Android logs and exports](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47301473083/artifacts/15825795326) · [Pulsar on Android](evidence/studio-android-pulsar.png)
+
+## Saved boards
+
+Canvas opens a continuous document with a persistent composer. Android Back and the toolbar open the native drawer. The drawer supports creating, finding, reopening, pinning and renaming boards. Generated sections append to the document and save along with notes and ink. The latest chapter and playback position resume from encrypted storage. Normal builds start blank. The preview offers examples through the drawer. [Board decision](decisions/0008-saved-boards.md)
+
+The offline pendulum solver uses the requested length, launch angle and damping in a small-angle model and generates both the moving bob and its angle plot. Cloud follow-ups pass the current chapter title to the configured gateway with public sharing disabled. Arbitrary new model-authored scenes still require a live gateway.
+
+Chromium verified production-blank startup, new motion for a 2.4 m pendulum, a graph added to the same board, compact chapter dialog bounds, and note and playback restoration after a page reload. Both Android editions passed the independent-board persistence test. [Restored browser board](evidence/boards-restored.png) · [Signed Play preview ZIP](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47311232953/artifacts/15829620441)
+
+Both signed editions installed in the successful Android 16 x86_64 CI run. The emulator opened the drawer with Android Back and the toolbar, animated the Three.js pulsar, appended fixture-generated chapters, and restored chapter 7 of 9 and the saved drawer entry after force-stop. Android shared SVG, PNG, PDF, GIF and MP4. FFmpeg decoded all 24 frames from each clip. A normal Play release also passed local lint and packaging with examples disabled at startup. [CI run](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47313077590) · [Restored sidebar](evidence/boards-android-sidebar.png) · [Reopened board](evidence/boards-android-restored.png) · [Android logs and exports](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47313077590/artifacts/15830201651)
+
+The emulator rendered the appended 2D scene at 46.0 fps with a 16.8 ms p95 frame interval, below the 50 fps target. Cold starts measured 2,039 ms for Play and 2,250 ms for Power, above the 1,500 ms target. The restored scene was ready 390 ms after the WebView started. Physical performance, TalkBack and large text on the OPPO CPH2495 remain open. Live model-generated lessons still require a configured gateway and a live acceptance run.
+
+## Phase 3 voice
+
+The first slice adds permission-gated dictation to Chat and Canvas with English and Hindi settings. Speech fills an editable draft. Canvas pauses narration before listening. The Android recognizer runs on device by default and the optional system path is disabled in Private mode. Android smoke coverage verified the microphone control in both composers and local release lint passed. Physical speech accuracy and timings, wake word and additional speech synthesis engines are open. [Device test steps](spikes/dictation.md)
+
+## Phase 4 web research and memory
+
+Ask `Who is Elon Musk?` for a sourced answer in Chat. Add `in visible mode` to open the in-app reader or choose a mode in **Settings → Web research**. `Search the web for Mercury` lists English Wikipedia matches. `Browse https://example.org/` reads a public page. A checked-steps disclosure records the actions that returned evidence. Private mode disables network research.
+
+`Remember I prefer concise answers`, `What do you remember?`, and `What did I say about orbit?` use local storage. **Settings → Open Memory** lists searchable notes. `Forget concise answers` asks before deleting the matching note. `Share source` asks for the source link and then opens the Android share sheet, with reusable site scopes at the applicable trust levels. [Research decision](decisions/0009-read-only-web.md)
+
+Both editions passed all 36 scripted research tasks, exceeding the 80% gate. The cases cover 18 subjects in both modes with fixture responses. Additional tests passed for untrusted page content, blocked local network destinations, trust scopes and memory. [Evaluation output](evidence/phase4-web-eval.txt)
+
+Android 16 emulator verification used the Play fixture build. It answered “Who is Elon Musk?” through the hidden WebView in Background mode, displayed the same source in the Visible reader and kept a memory after deletion approval was cancelled. Both signed editions built in CI. The Play 0.5.2 preview installs as a separate app with separate storage. [Background](evidence/phase4-background.png) · [Visible](evidence/phase4-visible.png) · [Approval](evidence/phase4-approval.png) · [CI run](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47361115044) · [Signed Play APK ZIP](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47361115044/artifacts/15856330523)
+
+The WebView observes a document reconstructed from extracted public text. Sites that require sign-in or client-side JavaScript to reveal content are outside this reader's coverage. A live Wikimedia check passed from the workspace. Live research and TalkBack on the OPPO CPH2495 running Android 15 remain open.
+
+## Phase 5 device control preview
+
+**Settings → Device control** and **\`/device\`** open the device workspace. Both editions can launch apps and Android settings panels. Power adds explicitly confirmed Visible actions, selector inspection, verified taps and typing, a Stop overlay, local visual verification and encrypted skill replay. Typed values are requested again on replay. [Device decision](decisions/0010-device-control.md)
+
+Background device control stays unavailable while the Shizuku isolation spike has zero physical results. The gate requires at least 24 of 30 tasks on each of two physical devices and zero display-0 intrusions under isolated background execution. [Qualification instructions](spikes/device-qualification.md) · [Shizuku spike](spikes/virtual-display.md)

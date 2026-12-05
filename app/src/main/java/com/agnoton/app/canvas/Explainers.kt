@@ -55,6 +55,7 @@ internal class Explainers(
     fun open(
         topic: String,
         sharePublic: Boolean,
+        context: String = "",
     ) {
         val clean = topic.trim().take(TOPIC_LIMIT)
         if (clean.isBlank()) return
@@ -65,7 +66,7 @@ internal class Explainers(
         task =
             scope.launch {
                 try {
-                    render(id, clean, sharePublic)
+                    render(id, clean, sharePublic, context)
                 } catch (_: TimeoutCancellationException) {
                     finish(id, "The explainer could not be verified by the canvas.")
                 } catch (cancel: CancellationException) {
@@ -133,36 +134,42 @@ internal class Explainers(
         id: Int,
         topic: String,
         sharePublic: Boolean,
+        context: String,
     ) {
         val data = store.data.first()
-        val cached = data.explainers.firstOrNull { it.topic.equals(topic, ignoreCase = true) }
+        val cached = data.explainers.firstOrNull { context.isBlank() && it.topic.equals(topic, ignoreCase = true) }
         if (cached != null) {
             mutable.value = ExplainerState(id, cached.topic, cached.lines)
             return
         }
         val url = effectiveGateway(data.preferences)
         if (!data.preferences.allowCloud || data.preferences.mode == BrainMode.Private || url.isBlank()) {
-            mutable.value = ExplainerState(message = "Choose a bundled explainer or enable cloud chat in Settings.")
+            mutable.value =
+                ExplainerState(
+                    message = "This topic needs a configured Brain Gateway. Try an offline plot or pendulum.",
+                )
             return
         }
         mutable.value = ExplainerState(id, topic, loading = true)
         val existing = data.session?.takeIf { it.gateway == url && it.expiresAt > nowSeconds() }
         var session = existing ?: openSession(url)
         try {
-            consume(id, session, topic, sharePublic)
+            consume(id, session, topic, sharePublic, context)
         } catch (error: GatewayException) {
             if (error.status != STATUS_UNAUTHORIZED || existing == null) throw error
             session = openSession(url)
-            consume(id, session, topic, sharePublic)
+            consume(id, session, topic, sharePublic, context)
         }
         val completed = mutable.value
         if (completed.id != id || operation(completed.lines.lastOrNull()) != "end") {
             throw IOException("Incomplete explainer")
         }
         withTimeout(VALIDATION_MS) { validation.await() }
-        store.updateData { current ->
-            val retained = current.explainers.filterNot { it.topic.equals(topic, ignoreCase = true) }
-            current.copy(explainers = (listOf(SavedExplainer(topic, completed.lines)) + retained).take(SAVED_LIMIT))
+        if (context.isBlank()) {
+            store.updateData { current ->
+                val retained = current.explainers.filterNot { it.topic.equals(topic, ignoreCase = true) }
+                current.copy(explainers = (listOf(SavedExplainer(topic, completed.lines)) + retained).take(SAVED_LIMIT))
+            }
         }
         finish(id, "")
     }
@@ -172,9 +179,10 @@ internal class Explainers(
         session: DeviceSession,
         topic: String,
         sharePublic: Boolean,
+        context: String,
     ) {
         var bytes = 0
-        gateway.scene(session, topic, sharePublic).collect { line ->
+        gateway.scene(session, topic, sharePublic, context).collect { line ->
             val current = mutable.value
             bytes += line.encodeToByteArray().size
             if (bytes > STREAM_LIMIT || current.lines.size >= LINE_LIMIT) {

@@ -1,0 +1,22 @@
+Agnoton 0.5.2 web evaluation
+
+Play JVM tests: 36/36 scripted identity tasks passed.
+Power JVM tests: 36/36 scripted identity tasks passed.
+The fixture matrix covers 18 subjects independently in Background and Visible modes.
+Each passing run returned the expected source and excerpt in two reads and opened a reader only in Visible mode.
+
+Also passed: ambiguous search results, public URL restrictions, private address restrictions, hostile HTML isolation,
+scope-specific sharing approvals, local memory recall, confirmation-required deletion, and Private mode network gating.
+Release lint, ktlint, and detekt passed locally for the app. The 0.5.2 Android CI build passed Gradle check and release lint for both flavours.
+The Play APK verified with APK Signature Scheme v2. It declares version code 8, minimum API 26 and target API 36.
+
+The Wikimedia search and summary endpoints returned HTTP 200 for Elon Musk from the workspace's network proxy.
+The direct live-transport test is opt-in because the workspace denies direct egress to Wikimedia.
+The fixture-based JVM tests and the live endpoint checks were run separately.
+
+Focused Android smoke test: PASS on Android 16 (sdk_gphone64_x86_64), Play debug, 320 × 640.
+Fixture-backed Background lookup produced the expected excerpt and verified it in the headless WebView.
+Visible lookup opened the native source reader and displayed the same excerpt.
+The user could cancel the deletion prompt and keep the saved memory.
+The emulator used local HTTP fixtures. Live traffic and TalkBack on the OPPO are pending.
+CI: https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47361115044

@@ -9,5 +9,6 @@ internal enum class ChatCommand(
     New("/new", "New chat"),
     Stop("/stop", "Stop response"),
     Settings("/settings", "Settings"),
+    Device("/device", "Device control"),
     Menu("/menu", "Open commands"),
 }

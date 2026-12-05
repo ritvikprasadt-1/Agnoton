@@ -56,12 +56,16 @@ import com.agnoton.app.Reply
 import com.agnoton.app.data.BrainMode
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Message
+import com.agnoton.app.data.Preferences
 import com.agnoton.app.data.Role
+import com.agnoton.app.data.WebSource
+import com.agnoton.app.voice.DictationButton
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 import com.agnoton.design.CoreOrb
 
 @Composable
+@Suppress("LongMethod")
 internal fun ChatScreen(
     data: FoundationState,
     reply: Reply?,
@@ -107,11 +111,14 @@ internal fun ChatScreen(
                         Starter(data.preferences.reduceMotion, onVisualize) { if (reply == null) model.send(it) }
                     }
                 }
-                items(messages) { MessageBubble(it) }
+                items(messages) { MessageBubble(it, onSource = model::openSource) }
                 if (currentReply != null) {
                     item {
                         val pending = currentReply.text.ifBlank { "Preparing reply…" }
-                        MessageBubble(Message(Role.Assistant, pending, currentReply.brain), streaming = true)
+                        MessageBubble(
+                            Message(Role.Assistant, pending, currentReply.brain, localOnly = currentReply.localOnly),
+                            streaming = true,
+                        )
                     }
                 }
             }
@@ -119,6 +126,7 @@ internal fun ChatScreen(
                 draft,
                 onDraft = { draft = it.take(MAX_PROMPT_CHARS) },
                 busy = reply != null,
+                prefs = data.preferences,
                 onSend = {
                     routeDraft(draft, { menu = true }, onCommand, onVisualize, model::send)
                     draft = ""
@@ -212,7 +220,7 @@ private fun Starter(
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small)) {
                 StarterRow("Animate a pulsar in 3D", onVisualize)
                 StarterRow("Calculate 24 × 18", onPrompt)
-                StarterRow("What works offline?", onPrompt)
+                StarterRow("Who is Ada Lovelace?", onPrompt)
             }
         }
     }
@@ -249,9 +257,11 @@ private fun Composer(
     draft: String,
     onDraft: (String) -> Unit,
     busy: Boolean,
+    prefs: Preferences,
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
+    var voiceStatus by remember { mutableStateOf("") }
     Row(
         modifier = Modifier.fillMaxWidth().padding(AgnotonSpacing.inset),
         horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
@@ -265,6 +275,15 @@ private fun Composer(
             label = { Text("Message") },
             shape = MaterialTheme.shapes.large,
             maxLines = 4,
+            leadingIcon = {
+                DictationButton(prefs, !busy, { voiceStatus = it }) { text -> onDraft("$draft $text".trim()) }
+            },
+            supportingText =
+                if (voiceStatus.isBlank()) {
+                    null
+                } else {
+                    { Text(voiceStatus) }
+                },
         )
         if (busy) {
             Button(onClick = onStop) { Text("Stop") }
@@ -284,6 +303,7 @@ private fun Composer(
 private fun MessageBubble(
     message: Message,
     streaming: Boolean = false,
+    onSource: (WebSource) -> Unit = {},
 ) {
     val user = message.role == Role.User
     val colors = MaterialTheme.colorScheme
@@ -299,12 +319,13 @@ private fun MessageBubble(
                 verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
             ) {
                 if (!user && message.brain.isNotEmpty()) BrainLabel(message.brain)
-                if (user || streaming) {
+                if (user || streaming || message.localOnly) {
                     Text(message.text, style = MaterialTheme.typography.bodyLarge)
                 } else {
                     RichReply(message.text)
                 }
                 if (message.interrupted) Text("Reply interrupted", style = MaterialTheme.typography.labelMedium)
+                if (!user) ResearchEvidence(message, onSource)
             }
         }
     }

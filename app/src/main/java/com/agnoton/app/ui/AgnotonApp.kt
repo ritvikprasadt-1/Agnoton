@@ -1,5 +1,7 @@
 package com.agnoton.app.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,11 +54,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.agnoton.app.AgentEffect
 import com.agnoton.app.FoundationViewModel
 import com.agnoton.app.R
 import com.agnoton.app.canvas.CanvasScreen
 import com.agnoton.app.data.Appearance
 import com.agnoton.app.data.FoundationState
+import com.agnoton.app.data.WebSource
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 import com.agnoton.design.AgnotonTheme
@@ -72,6 +79,9 @@ private enum class Tab(
 }
 
 private const val DOCTOR = "doctor"
+private const val READER = "reader"
+private const val MEMORY = "memory"
+private const val DEVICE = "device"
 
 @Composable
 fun AgnotonApp(
@@ -178,6 +188,7 @@ private fun WelcomeContent(modifier: Modifier) {
 }
 
 @Composable
+@Suppress("LongMethod")
 private fun Workspace(
     state: FoundationState,
     model: FoundationViewModel,
@@ -186,15 +197,23 @@ private fun Workspace(
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: Tab.Chat.route
-    var question by rememberSaveable { mutableStateOf<String?>(null) }
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = route == Tab.Chat.route && state.active?.messages?.isNotEmpty() == true) {
+    var reader by remember { mutableStateOf<WebSource?>(null) }
+    var readerUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    AgentEffects(model, messages, route) { source ->
+        reader = source
+        readerUrl = source.url
+        nav.navigate(READER) { launchSingleTop = true }
+    }
+    BackHandler(enabled = route == Tab.Chat.route) {
         nav.open(Tab.History)
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(messages) },
-        bottomBar = { if (route != DOCTOR) WorkspaceBar(route, nav::open) },
+        bottomBar = {
+            if (Tab.entries.any { it.route == route } && route != Tab.Canvas.route) WorkspaceBar(route, nav::open)
+        },
     ) { padding ->
         NavHost(
             nav,
@@ -203,7 +222,7 @@ private fun Workspace(
         ) {
             composable(Tab.Chat.route) {
                 val reply by model.reply.collectAsStateWithLifecycle()
-                ChatScreen(state, reply, model, question, { question = null }, { command ->
+                ChatScreen(state, reply, model, null, {}, { command ->
                     openCommand(command, nav, model)
                 }) {
                     topic = it
@@ -211,10 +230,7 @@ private fun Workspace(
                 }
             }
             composable(Tab.Canvas.route) {
-                CanvasScreen(state, model.explainers, topic, { topic = null }, { nav.open(Tab.Chat) }) {
-                    question = it
-                    nav.open(Tab.Chat)
-                }
+                CanvasScreen(state, model, topic, { topic = null }, { nav.open(Tab.Chat) })
             }
             composable(Tab.History.route) {
                 HistoryScreen(state.conversations, model) { id ->
@@ -223,12 +239,79 @@ private fun Workspace(
                 }
             }
             composable(Tab.Settings.route) {
-                SettingsScreen(state.preferences, model) { nav.navigate(DOCTOR) }
+                SettingsScreen(
+                    state.preferences,
+                    model,
+                    { nav.navigate(DOCTOR) },
+                    { nav.navigate(MEMORY) },
+                    { nav.navigate(DEVICE) },
+                )
             }
             composable(DOCTOR) {
                 DoctorScreen(state, model) { nav.popBackStack() }
             }
+            composable(MEMORY) {
+                MemoryScreen(state.memories, { nav.popBackStack() }, model::forgetMemory)
+            }
+            composable(DEVICE) {
+                DeviceScreen(model.device, state.deviceSkills, model::saveDeviceSkill, model::removeDeviceSkill) {
+                    nav.popBackStack()
+                }
+            }
+            composable(READER) {
+                val source =
+                    reader ?: state.conversations
+                        .asSequence()
+                        .flatMap { it.messages.asSequence() }
+                        .flatMap { it.sources.asSequence() }
+                        .firstOrNull { it.url == readerUrl }
+                WebSourceScreen(source) { nav.popBackStack() }
+            }
         }
+    }
+}
+
+@Composable
+private fun AgentEffects(
+    model: FoundationViewModel,
+    messages: SnackbarHostState,
+    route: String,
+    open: (WebSource) -> Unit,
+) {
+    val effect by model.effect.collectAsStateWithLifecycle()
+    val approval by model.approvals.pending.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(effect) {
+        val action = effect ?: return@LaunchedEffect
+        try {
+            when (action) {
+                is AgentEffect.Open -> if (!action.automatic || route == Tab.Chat.route) open(action.source)
+                is AgentEffect.Share ->
+                    try {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        send.putExtra(Intent.EXTRA_TEXT, action.url)
+                        context.startActivity(Intent.createChooser(send, "Share source"))
+                    } catch (_: ActivityNotFoundException) {
+                        messages.showSnackbar("No app is available to share this source.")
+                    }
+                is AgentEffect.UndoMemory -> {
+                    val result =
+                        messages.showSnackbar(
+                            "Memory saved",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short,
+                        )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        model.undoMemory(action.id)
+                    }
+                }
+            }
+        } finally {
+            model.consumeEffect(action)
+        }
+    }
+    approval?.let { pending ->
+        ToolApproval(pending) { allow, remember -> model.approvals.decide(pending.id, allow, remember) }
     }
 }
 
@@ -260,6 +343,7 @@ private fun openCommand(
         ChatCommand.New -> model.newChat()
         ChatCommand.Stop -> model.stop()
         ChatCommand.Settings -> nav.open(Tab.Settings)
+        ChatCommand.Device -> nav.navigate(DEVICE) { launchSingleTop = true }
         ChatCommand.Menu -> Unit
     }
 }

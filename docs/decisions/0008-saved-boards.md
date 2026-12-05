@@ -1,0 +1,3 @@
+# 0008 Saved canvas boards
+
+Canvas opens a reading surface with a prompt composer and a native drawer. The toolbar and Android Back share the drawer entry point. A board keeps completed visual sections independently, so a new prompt can extend the same document and a failed stream can leave earlier sections available. The existing Scene DSL still validates each section. An encrypted board store holds the scene lines, marks, notes, images and last reading position independently of chat and the gateway cache. The installable preview offers examples from the drawer. Normal installs open an empty board with new-topic suggestions.

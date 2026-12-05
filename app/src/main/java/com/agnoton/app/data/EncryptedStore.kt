@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.Serializer
 import androidx.datastore.dataStore
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -17,19 +18,31 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-val Context.foundationStore by dataStore(fileName = "foundation.v1.enc", serializer = EncryptedFoundation)
+val Context.foundationStore by dataStore(
+    fileName = "foundation.v1.enc",
+    serializer = EncryptedData(FoundationState(), FoundationState.serializer(), "foundation", FOUNDATION_FILE_LIMIT),
+)
 
-private object EncryptedFoundation : Serializer<FoundationState> {
+internal val Context.boardStore by dataStore(
+    fileName = "boards.v1.enc",
+    serializer = EncryptedData(BoardLibrary(), BoardLibrary.serializer(), "boards", BOARD_FILE_LIMIT),
+)
+
+private class EncryptedData<T>(
+    override val defaultValue: T,
+    private val serializer: KSerializer<T>,
+    store: String,
+    private val fileLimit: Int,
+) : Serializer<T> {
     private val json = Json { ignoreUnknownKeys = true }
-    private val associatedData = "Agnoton foundation v1".encodeToByteArray()
+    private val associatedData = "Agnoton $store v1".encodeToByteArray()
+    private val keyAlias = "agnoton.$store.v1"
     private val lock = Any()
 
-    override val defaultValue = FoundationState()
-
     @Suppress("ThrowsCount")
-    override suspend fun readFrom(input: InputStream): FoundationState {
+    override suspend fun readFrom(input: InputStream): T {
         val bytes = input.readBytes()
-        if (bytes.size !in (IV_BYTES + 1)..MAX_FILE_BYTES) {
+        if (bytes.size !in (IV_BYTES + 1)..fileLimit) {
             throw CorruptionException("Stored Agnoton data has an invalid size.")
         }
         return try {
@@ -37,7 +50,7 @@ private object EncryptedFoundation : Serializer<FoundationState> {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
             cipher.updateAAD(associatedData)
             val plaintext = cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
-            json.decodeFromString<FoundationState>(plaintext.decodeToString())
+            json.decodeFromString(serializer, plaintext.decodeToString())
         } catch (error: GeneralSecurityException) {
             throw CorruptionException("Agnoton could not unlock stored data.", error)
         } catch (error: SerializationException) {
@@ -46,14 +59,14 @@ private object EncryptedFoundation : Serializer<FoundationState> {
     }
 
     override suspend fun writeTo(
-        t: FoundationState,
+        t: T,
         output: OutputStream,
     ) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD(associatedData)
-        val ciphertext = cipher.doFinal(json.encodeToString(t).encodeToByteArray())
-        check(cipher.iv.size == IV_BYTES && ciphertext.size + IV_BYTES <= MAX_FILE_BYTES)
+        val ciphertext = cipher.doFinal(json.encodeToString(serializer, t).encodeToByteArray())
+        check(cipher.iv.size == IV_BYTES && ciphertext.size + IV_BYTES <= fileLimit) { "Local storage is full." }
         output.write(cipher.iv)
         output.write(ciphertext)
     }
@@ -61,13 +74,13 @@ private object EncryptedFoundation : Serializer<FoundationState> {
     private fun key(): SecretKey =
         synchronized(lock) {
             val keystore = KeyStore.getInstance(PROVIDER).apply { load(null) }
-            val existing = keystore.getKey(KEY_ALIAS, null)
+            val existing = keystore.getKey(keyAlias, null)
             if (existing is SecretKey) {
                 existing
             } else {
                 val spec =
                     KeyGenParameterSpec
-                        .Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                        .Builder(keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .setKeySize(KEY_BITS)
@@ -81,9 +94,9 @@ private object EncryptedFoundation : Serializer<FoundationState> {
 }
 
 private const val PROVIDER = "AndroidKeyStore"
-private const val KEY_ALIAS = "agnoton.foundation.v1"
 private const val TRANSFORMATION = "AES/GCM/NoPadding"
 private const val IV_BYTES = 12
 private const val TAG_BITS = 128
 private const val KEY_BITS = 256
-private const val MAX_FILE_BYTES = 4_500_000
+
+private const val FOUNDATION_FILE_LIMIT = 4_500_000
