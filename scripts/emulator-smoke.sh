@@ -192,13 +192,23 @@ verify_companion() {
 
 verify_offline() {
   local play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
-  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk
+  local power="$play.power"
+  adb install -r app/build/outputs/apk/play/release/app-play-release.apk | tee "$evidence_dir/play-install.txt"
+  adb install -r app/build/outputs/apk/power/release/app-power-release.apk | tee "$evidence_dir/power-install.txt"
   adb shell cmd connectivity airplane-mode enable
   adb shell svc wifi disable
   adb shell svc data disable
   trap 'adb shell cmd connectivity airplane-mode disable >/dev/null || true' EXIT
   [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
-  launch "$play"
+  launch "$power" | tee "$evidence_dir/power-launch.txt"
+  grep -q 'Status: ok' "$evidence_dir/power-launch.txt"
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  tap "Calculate 24 × 18"
+  wait_label "432" >/dev/null
+  adb shell am force-stop "$power"
+  launch "$play" | tee "$evidence_dir/play-launch.txt"
+  grep -q 'Status: ok' "$evidence_dir/play-launch.txt"
   tap "Get started"
   wait_label "Message" >/dev/null
   tap "Calculate 24 × 18"
@@ -236,7 +246,8 @@ verify_offline() {
     printf '%s\n' 'No app-owned startup profile rules were captured on this emulator.' \
       >> "$evidence_dir/offline-device/profile-log.txt"
   fi
-  printf '%s\n' 'Airplane mode verified local arithmetic, reminder, saved explainer, Builder preview and Today.' \
+  printf '%s\n' 'Signed Play and Power verified local arithmetic in airplane mode.' \
+    'Signed Play also verified reminder creation, saved explainer, Builder preview and Today.' \
     | tee "$evidence_dir/offline-smoke.txt"
 }
 
