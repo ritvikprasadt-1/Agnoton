@@ -1,5 +1,6 @@
 package com.agnoton.app.companion
 
+import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -88,6 +89,8 @@ class CompanionService : Service() {
         super.onDestroy()
     }
 
+    // Lint misses the service entry in the Power variant. CI checks the type in both packaged manifests.
+    @SuppressLint("ForegroundServiceType")
     private fun notify(status: CompanionStatus): Boolean =
         try {
             val notification = CompanionNotifications.live(this, status == CompanionStatus.Approval, status.label)

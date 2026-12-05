@@ -53,6 +53,23 @@ jobs:
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
             wc -c "$apk"
           done | tee build/phase0-smoke/apk-sizes.txt
+      - name: Check companion service in both packaged manifests
+        if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
+        run: |
+          for edition in play power; do
+            apk="app/build/outputs/apk/$edition/release/app-$edition-release.apk"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml \
+              > "build/phase0-smoke/$edition-manifest.txt"
+            awk '/com.agnoton.app.companion.CompanionService/{service=1} service && /foregroundServiceType/ {print; exit}' \
+              "build/phase0-smoke/$edition-manifest.txt" | grep -F '0x40000000'
+            grep -F 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE' "build/phase0-smoke/$edition-manifest.txt"
+            if grep -Fq 'CompanionInstrumentation' "build/phase0-smoke/$edition-manifest.txt"; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
+        with:
+          name: agnoton-power
+          path: app/build/outputs/apk/power/release/app-power-release.apk
       - uses: actions/upload-artifact@v4
         if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
         with:
