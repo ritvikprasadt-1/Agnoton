@@ -118,6 +118,9 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = model::clearShareGrants) { Text("Clear share approvals") }
             OutlinedButton(onClick = onMemory) { Text("Open Memory") }
         }
+        SettingsSection("Companion") {
+            CompanionSetup(prefs, model)
+        }
         SettingsSection("Voice") {
             Text("Dictation language", style = MaterialTheme.typography.titleSmall)
             ChoiceRow(DictationLanguage.entries, prefs.dictationLanguage, { it.label }) { language ->

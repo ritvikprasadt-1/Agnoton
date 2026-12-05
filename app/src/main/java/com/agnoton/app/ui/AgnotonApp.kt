@@ -3,6 +3,7 @@ package com.agnoton.app.ui
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +18,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -44,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +90,7 @@ private const val DEVICE = "device"
 @Composable
 fun AgnotonApp(
     model: FoundationViewModel,
+    companionEntry: Int,
     onTheme: (Boolean) -> Unit,
 ) {
     val state by model.data.collectAsStateWithLifecycle()
@@ -118,7 +123,7 @@ fun AgnotonApp(
                         SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
                     }
                 }
-                else -> Workspace(current, model, messages)
+                else -> Workspace(current, model, messages, companionEntry)
             }
         }
     }
@@ -193,10 +198,15 @@ private fun Workspace(
     state: FoundationState,
     model: FoundationViewModel,
     messages: SnackbarHostState,
+    companionEntry: Int,
 ) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: Tab.Chat.route
+    val safeCompanion = rememberCompanionSafety()
+    var orbAtStart by rememberSaveable { mutableStateOf(false) }
+    var showCompanion by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(companionEntry) { if (companionEntry > 0) showCompanion = true }
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
     var reader by remember { mutableStateOf<WebSource?>(null) }
     var readerUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -211,6 +221,13 @@ private fun Workspace(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(messages) },
+        floatingActionButtonPosition = if (orbAtStart) FabPosition.Start else FabPosition.End,
+        floatingActionButton = {
+            val canFloat = route == Tab.History.route || route == Tab.Settings.route
+            if (canFloat && safeCompanion && state.preferences.companionEnabled) {
+                FloatingCompanion(state.preferences.reduceMotion, { orbAtStart = it }) { showCompanion = true }
+            }
+        },
         bottomBar = {
             if (Tab.entries.any { it.route == route } && route != Tab.Canvas.route) WorkspaceBar(route, nav::open)
         },
@@ -222,8 +239,8 @@ private fun Workspace(
         ) {
             composable(Tab.Chat.route) {
                 val reply by model.reply.collectAsStateWithLifecycle()
-                ChatScreen(state, reply, model, null, {}, { command ->
-                    openCommand(command, nav, model)
+                ChatScreen(state, reply, model, null, {}, safeCompanion, { command ->
+                    if (command == ChatCommand.Companion) showCompanion = true else openCommand(command, nav, model)
                 }) {
                     topic = it
                     nav.open(Tab.Canvas)
@@ -269,7 +286,58 @@ private fun Workspace(
             }
         }
     }
+    if (showCompanion && safeCompanion) {
+        CompanionPanel(
+            model,
+            state.preferences,
+            close = { showCompanion = false },
+            send = { input ->
+                showCompanion = false
+                nav.open(Tab.Chat)
+                model.send(input)
+            },
+            canvas = { input ->
+                showCompanion = false
+                topic = input.takeIf { it.isNotBlank() }
+                nav.open(Tab.Canvas)
+            },
+        )
+    }
 }
+
+@Composable
+private fun FloatingCompanion(
+    reduceMotion: Boolean,
+    snapToStart: (Boolean) -> Unit,
+    open: () -> Unit,
+) {
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        CompanionOrb(
+            reduceMotion = reduceMotion,
+            modifier =
+                Modifier.pointerInput(direction) {
+                    var travel = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { travel = 0f },
+                        onDragEnd = {
+                            val crossed = kotlin.math.abs(travel) > viewConfiguration.touchSlop * ORB_SNAP_TOLERANCE
+                            if (crossed) {
+                                val rtl = direction == androidx.compose.ui.unit.LayoutDirection.Rtl
+                                snapToStart((travel < 0) != rtl)
+                            }
+                        },
+                    ) { change, distance ->
+                        change.consume()
+                        travel += distance
+                    }
+                },
+            onOpen = open,
+        )
+    }
+}
+
+private const val ORB_SNAP_TOLERANCE = 2
 
 @Composable
 private fun AgentEffects(
@@ -341,10 +409,10 @@ private fun openCommand(
         ChatCommand.History -> nav.open(Tab.History)
         ChatCommand.Canvas -> nav.open(Tab.Canvas)
         ChatCommand.New -> model.newChat()
-        ChatCommand.Stop -> model.stop()
+        ChatCommand.Stop -> model.stopAll()
         ChatCommand.Settings -> nav.open(Tab.Settings)
         ChatCommand.Device -> nav.navigate(DEVICE) { launchSingleTop = true }
-        ChatCommand.Menu -> Unit
+        ChatCommand.Menu, ChatCommand.Companion -> Unit
     }
 }
 

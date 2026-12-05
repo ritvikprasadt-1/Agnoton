@@ -7,8 +7,9 @@ internal enum class ChatCommand(
     History("/history", "Chat history"),
     Canvas("/canvas", "Open Canvas"),
     New("/new", "New chat"),
-    Stop("/stop", "Stop response"),
+    Stop("/stop", "Stop all tasks"),
     Settings("/settings", "Settings"),
     Device("/device", "Device control"),
+    Companion("/companion", "Companion"),
     Menu("/menu", "Open commands"),
 }

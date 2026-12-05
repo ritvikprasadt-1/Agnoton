@@ -144,6 +144,38 @@ verify_research() {
     | tee "$evidence_dir/research-smoke.txt"
 }
 
+verify_companion() {
+  local play runner
+  play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
+  runner="$play/com.agnoton.app.companion.CompanionInstrumentation"
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk
+  adb shell pm grant "$play" android.permission.POST_NOTIFICATIONS
+  adb shell am instrument -w -e stage seed "$runner" | tee "$evidence_dir/companion-queue.txt"
+  grep -Fq 'INSTRUMENTATION_RESULT: scheduled_work_completed=true' "$evidence_dir/companion-queue.txt"
+  adb shell am force-stop "$play"
+  launch "$play" | tee "$evidence_dir/companion-restart.txt"
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  tap "Open companion"
+  wait_label "Companion" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/companion-panel.png"
+  tap "Stop all"
+  adb shell input keyevent 4
+  adb shell am instrument -w -e stage stops "$runner" | tee "$evidence_dir/companion-stops.txt"
+  for check in restored_and_panel_stop notification_stop volume_stop; do
+    grep -Fq "INSTRUMENTATION_RESULT: $check=true" "$evidence_dir/companion-stops.txt"
+  done
+  adb shell am start -W -a android.intent.action.ASSIST -n "$play/com.agnoton.app.MainActivity"
+  wait_label "Companion" >/dev/null
+  printf '%s\n' 'Scheduled work, process restart, the assistant entry, and all three Stop routes passed.' \
+    | tee "$evidence_dir/companion-smoke.txt"
+}
+
+if [[ "${AGNOTON_COMPANION_ONLY:-false}" == true ]]; then
+  verify_companion
+  exit 0
+fi
+
 if [[ "${AGNOTON_RESEARCH_ONLY:-false}" == true ]]; then
   play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
   adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk

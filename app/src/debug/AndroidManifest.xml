@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <instrumentation android:name="com.agnoton.app.device.DeviceInstrumentation" android:targetPackage="${applicationId}" />
+    <instrumentation android:name="com.agnoton.app.companion.CompanionInstrumentation" android:targetPackage="${applicationId}" />
     <application android:usesCleartextTraffic="true" tools:replace="android:usesCleartextTraffic">
         <activity android:name=".device.DeviceFixtureActivity" android:exported="false" />
         <activity

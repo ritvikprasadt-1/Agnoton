@@ -114,6 +114,13 @@ internal class Explainers(
             }
     }
 
+    fun stop() {
+        val active = task?.isActive == true || imageTask?.isActive == true
+        task?.cancel()
+        imageTask?.cancel()
+        if (active) mutable.value = mutable.value.copy(loading = false, message = "Generation stopped.")
+    }
+
     fun selectLocal() {
         task?.cancel()
         imageTask?.cancel()

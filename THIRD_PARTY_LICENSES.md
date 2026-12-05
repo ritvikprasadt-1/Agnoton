@@ -22,3 +22,5 @@ Studio adds Konva for the vector editor and Three.js for interactive 3D and GLB.
 - [Three.js](https://github.com/mrdoob/three.js/blob/dev/LICENSE)
 
 Phase 4 uses jsoup 1.21.2 under MIT to extract text from HTML. The offline snapshot WebView receives escaped text. [jsoup licence](https://jsoup.org/license)
+
+Phase 6 adds AndroidX Room and WorkManager (Apache-2.0). KSP runs at build time. [AndroidX license](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt)

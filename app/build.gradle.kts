@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
 }
@@ -18,7 +19,7 @@ android {
 
     defaultConfig {
         val canvasPreview = providers.gradleProperty("agnotonCanvasPreview").orNull == "true"
-        applicationId = if (canvasPreview) "com.agnoton.app.device60preview" else "com.agnoton.app"
+        applicationId = if (canvasPreview) "com.agnoton.app.companion70preview" else "com.agnoton.app"
         minSdk =
             libs.versions.minSdk
                 .get()
@@ -27,8 +28,8 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.7.0"
         buildConfigField("boolean", "CANVAS_EXAMPLES", canvasPreview.toString())
         val gateway = providers.gradleProperty("agnotonGatewayUrl").orNull.orEmpty()
         require(gateway.matches(Regex("""[A-Za-z0-9:/.-]*"""))) { "Expected a plain HTTPS base URL" }
@@ -96,6 +97,9 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.compose.icons)
     implementation(libs.webkit)
+    implementation(libs.room.runtime)
+    implementation(libs.work.runtime)
+    ksp(libs.room.compiler)
     testImplementation(libs.junit)
 }
 
@@ -120,4 +124,13 @@ val bundleCanvasAssets by tasks.registering(Exec::class) {
 
 tasks.named("preBuild") {
     dependsOn(bundleCanvasAssets)
+}
+
+ksp {
+    arg(
+        "room.schemaLocation",
+        layout.projectDirectory
+            .dir("schemas")
+            .asFile.absolutePath,
+    )
 }

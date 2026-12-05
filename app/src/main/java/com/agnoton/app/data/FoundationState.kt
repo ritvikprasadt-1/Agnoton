@@ -72,6 +72,7 @@ data class Preferences(
     val systemDictation: Boolean = false,
     val researchMode: ResearchMode = ResearchMode.Background,
     val allowWeb: Boolean = true,
+    val companionEnabled: Boolean = true,
     val trust: TrustLevel = TrustLevel.Balanced,
 )
 

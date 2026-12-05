@@ -72,6 +72,7 @@ internal fun ChatScreen(
     model: FoundationViewModel,
     incomingQuestion: String?,
     onQuestionUsed: () -> Unit,
+    companionSafe: Boolean,
     onCommand: (ChatCommand) -> Unit,
     onVisualize: (String) -> Unit,
 ) {
@@ -98,6 +99,7 @@ internal fun ChatScreen(
             ChatHeader(
                 if (local) "Local" else "Cloud",
                 menu,
+                data.preferences.takeIf { companionSafe && it.companionEnabled },
                 onMenu = { menu = it },
                 onCommand = onCommand,
             )
@@ -160,6 +162,7 @@ private fun routeDraft(
 private fun ChatHeader(
     status: String,
     menuOpen: Boolean,
+    companion: Preferences?,
     onMenu: (Boolean) -> Unit,
     onCommand: (ChatCommand) -> Unit,
 ) {
@@ -179,6 +182,7 @@ private fun ChatHeader(
             overflow = TextOverflow.Ellipsis,
         )
         BrainLabel(status)
+        companion?.let { CompanionOrb(it.reduceMotion) { onCommand(ChatCommand.Companion) } }
         Box {
             IconButton(onClick = { onMenu(true) }) { Icon(Icons.Filled.MoreVert, "Commands") }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {

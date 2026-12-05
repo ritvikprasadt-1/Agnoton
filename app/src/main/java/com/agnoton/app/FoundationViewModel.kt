@@ -24,6 +24,13 @@ import com.agnoton.app.brain.STATUS_UNAUTHORIZED
 import com.agnoton.app.brain.StreamChunk
 import com.agnoton.app.brain.pickRoute
 import com.agnoton.app.canvas.Explainers
+import com.agnoton.app.companion.CompanionLive
+import com.agnoton.app.companion.CompanionQueue
+import com.agnoton.app.companion.CompanionStatus
+import com.agnoton.app.companion.MAX_DELAY_MINUTES
+import com.agnoton.app.companion.StopAll
+import com.agnoton.app.companion.TaskKind
+import com.agnoton.app.companion.scheduledResearch
 import com.agnoton.app.data.Boards
 import com.agnoton.app.data.Conversation
 import com.agnoton.app.data.DeviceSession
@@ -45,6 +52,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -113,6 +121,67 @@ class FoundationViewModel(
     private val doctorValue = MutableStateFlow<String?>(null)
     val doctor = doctorValue.asStateFlow()
     private var running: Job? = null
+    private var memoryChange: Job? = null
+    internal val queue by lazy { CompanionQueue.from(application) }
+
+    init {
+        viewModelScope.launch {
+            StopAll.events.collect {
+                stop()
+                memoryChange?.cancel()
+                device.stop()
+                explainers.stop()
+                effectValue.value = null
+                noticeValue.value = "Stopped active and scheduled tasks."
+            }
+        }
+        viewModelScope.launch {
+            combine(reply, device.state, approvals.pending, explainers.state) { answer, action, approval, canvas ->
+                when {
+                    approval != null -> CompanionStatus.Approval
+                    action.running -> CompanionStatus.Acting
+                    answer != null || canvas.loading -> CompanionStatus.Thinking
+                    else -> CompanionStatus.Idle
+                }
+            }.collect { CompanionLive.publish(application, it) }
+        }
+    }
+
+    internal suspend fun scheduleCompanion(
+        kind: TaskKind,
+        content: String,
+        minutes: Int,
+    ): String {
+        val prompt = content.trim()
+        val problem =
+            when {
+                prompt.isEmpty() || prompt.length > MAX_PROMPT_CHARS -> "Enter a short task first."
+                minutes !in 0..MAX_DELAY_MINUTES -> "Enter a task delay in minutes."
+                kind == TaskKind.Research && scheduledResearch(prompt) == null ->
+                    "Enter a Background lookup such as “Search for Saturn” or “Who is Ada Lovelace?”"
+                else -> null
+            }
+        if (problem != null) return problem
+        return try {
+            if (queue.add(kind, prompt, minutes)) "Task added to the queue." else "The queue is full."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            "Agnoton could not schedule the task."
+        }
+    }
+
+    internal fun stopAll() {
+        viewModelScope.launch {
+            try {
+                StopAll.run(getApplication())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                noticeValue.value = "Could not clear the scheduled tasks. Check the companion queue."
+            }
+        }
+    }
 
     val data =
         store.data
@@ -120,6 +189,11 @@ class FoundationViewModel(
                 lockedValue.value = true
                 noticeValue.value = "Agnoton could not read its local storage. Reopen the app to try again."
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    override fun onCleared() {
+        CompanionLive.publish(getApplication(), CompanionStatus.Idle)
+        super.onCleared()
+    }
 
     internal fun bindReaderHost(host: ViewGroup) {
         readerHost = WeakReference(host)
@@ -160,17 +234,18 @@ class FoundationViewModel(
         }
 
     internal fun forgetMemory(id: String) {
-        if (running?.isActive == true || approvals.pending.value != null) return
-        viewModelScope.launch {
-            val state = data.value ?: return@launch
-            try {
-                noticeValue.value = tasks.run(AgentIntent.Forget(id), state) {}.text
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                noticeValue.value = "Agnoton could not change that memory."
+        if (running?.isActive == true || memoryChange?.isActive == true || approvals.pending.value != null) return
+        memoryChange =
+            viewModelScope.launch {
+                val state = data.value ?: return@launch
+                try {
+                    noticeValue.value = tasks.run(AgentIntent.Forget(id), state) {}.text
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    noticeValue.value = "Agnoton could not change that memory."
+                }
             }
-        }
     }
 
     internal fun writeBoard(action: suspend Boards.() -> Unit) {
