@@ -186,7 +186,7 @@ private fun ChatHeader(
         }
         Text(
             "Agnoton",
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -333,7 +333,8 @@ private fun MessageBubble(
                 verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
             ) {
                 if (!user && message.brain.isNotEmpty()) BrainLabel(message.brain)
-                if (user || streaming || message.localOnly) {
+                val plainLocal = message.localOnly && message.brain != "Local"
+                if (user || streaming || plainLocal) {
                     Text(message.text, style = MaterialTheme.typography.bodyLarge)
                 } else {
                     RichReply(message.text)
