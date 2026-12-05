@@ -81,6 +81,7 @@ private enum class Tab(
 private const val DOCTOR = "doctor"
 private const val READER = "reader"
 private const val MEMORY = "memory"
+private const val DEVICE = "device"
 
 @Composable
 fun AgnotonApp(
@@ -238,13 +239,24 @@ private fun Workspace(
                 }
             }
             composable(Tab.Settings.route) {
-                SettingsScreen(state.preferences, model, { nav.navigate(DOCTOR) }, { nav.navigate(MEMORY) })
+                SettingsScreen(
+                    state.preferences,
+                    model,
+                    { nav.navigate(DOCTOR) },
+                    { nav.navigate(MEMORY) },
+                    { nav.navigate(DEVICE) },
+                )
             }
             composable(DOCTOR) {
                 DoctorScreen(state, model) { nav.popBackStack() }
             }
             composable(MEMORY) {
                 MemoryScreen(state.memories, { nav.popBackStack() }, model::forgetMemory)
+            }
+            composable(DEVICE) {
+                DeviceScreen(model.device, state.deviceSkills, model::saveDeviceSkill, model::removeDeviceSkill) {
+                    nav.popBackStack()
+                }
             }
             composable(READER) {
                 val source =
@@ -331,6 +343,7 @@ private fun openCommand(
         ChatCommand.New -> model.newChat()
         ChatCommand.Stop -> model.stop()
         ChatCommand.Settings -> nav.open(Tab.Settings)
+        ChatCommand.Device -> nav.navigate(DEVICE) { launchSingleTop = true }
         ChatCommand.Menu -> Unit
     }
 }

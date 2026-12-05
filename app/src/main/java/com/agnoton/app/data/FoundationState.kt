@@ -1,5 +1,6 @@
 package com.agnoton.app.data
 
+import com.agnoton.app.device.DeviceSkill
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -96,6 +97,7 @@ data class FoundationState(
     val explainers: List<SavedExplainer> = emptyList(),
     val memories: List<MemoryNote> = emptyList(),
     val trustedShares: List<String> = emptyList(),
+    val deviceSkills: List<DeviceSkill> = emptyList(),
 ) {
     val active: Conversation?
         get() = conversations.firstOrNull { it.id == activeId }

@@ -102,3 +102,9 @@ Both editions passed all 36 scripted research tasks, exceeding the 80% gate. The
 Android 16 emulator verification used the Play fixture build. It answered “Who is Elon Musk?” through the hidden WebView in Background mode, displayed the same source in the Visible reader and kept a memory after deletion approval was cancelled. Both signed editions built in CI. The Play 0.5.2 preview installs as a separate app with separate storage. [Background](evidence/phase4-background.png) · [Visible](evidence/phase4-visible.png) · [Approval](evidence/phase4-approval.png) · [CI run](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47361115044) · [Signed Play APK ZIP](https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47361115044/artifacts/15856330523)
 
 The WebView observes a document reconstructed from extracted public text. Sites that require sign-in or client-side JavaScript to reveal content are outside this reader's coverage. A live Wikimedia check passed from the workspace. Live research and TalkBack on the OPPO CPH2495 running Android 15 remain open.
+
+## Phase 5 device control preview
+
+**Settings → Device control** and **\`/device\`** open the device workspace. Both editions can launch apps and Android settings panels. Power adds explicitly confirmed Visible actions, selector inspection, verified taps and typing, a Stop overlay, local visual verification and encrypted skill replay. Typed values are requested again on replay. [Device decision](decisions/0010-device-control.md)
+
+Background device control stays unavailable while the Shizuku isolation spike has zero physical results. The gate requires at least 24 of 30 tasks on each of two physical devices and zero display-0 intrusions under isolated background execution. [Qualification instructions](spikes/device-qualification.md) · [Shizuku spike](spikes/virtual-display.md)

@@ -35,6 +35,9 @@ import com.agnoton.app.data.Role
 import com.agnoton.app.data.WebSource
 import com.agnoton.app.data.boardStore
 import com.agnoton.app.data.foundationStore
+import com.agnoton.app.device.DeviceControl
+import com.agnoton.app.device.DeviceRequest
+import com.agnoton.app.device.DeviceSkill
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -83,6 +86,7 @@ class FoundationViewModel(
     private val store = application.foundationStore
     internal val explainers by lazy { Explainers(store, viewModelScope) }
     internal val boards by lazy { Boards(application.boardStore) }
+    internal val device by lazy { DeviceControl(application, viewModelScope) }
     private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     internal val approvals = Approvals()
@@ -139,6 +143,21 @@ class FoundationViewModel(
         }
 
     internal fun clearShareGrants() = save { it.copy(trustedShares = emptyList()) }
+
+    internal fun saveDeviceSkill(
+        request: DeviceRequest,
+        name: String,
+    ) {
+        val label = name.trim().take(TITLE_CHARS)
+        if (label.isEmpty() || device.state.value.recorded != request) return
+        val skill = DeviceSkill(UUID.randomUUID().toString(), label, request.target, request.steps)
+        save { it.copy(deviceSkills = (listOf(skill) + it.deviceSkills).take(MAX_DEVICE_SKILLS)) }
+    }
+
+    internal fun removeDeviceSkill(id: String) =
+        save { state ->
+            state.copy(deviceSkills = state.deviceSkills.filterNot { it.id == id })
+        }
 
     internal fun forgetMemory(id: String) {
         if (running?.isActive == true || approvals.pending.value != null) return
@@ -443,4 +462,5 @@ internal const val TITLE_CHARS = 64
 private const val MAX_REPLY_CHARS = 2400
 private const val MAX_MESSAGES = 16
 private const val MAX_CONVERSATIONS = 12
+private const val MAX_DEVICE_SKILLS = 24
 private const val CHECKING = "Checking gateway…"

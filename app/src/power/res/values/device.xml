@@ -1,0 +1,5 @@
+<resources>
+    <string name="device_service_name">Agnoton visible controls</string>
+    <string name="device_service_description">Reads the selected app and performs individually confirmed actions while an on-screen Stop control is present. Screen contents stay on this device.</string>
+    <string name="stop_device_control">Stop Agnoton</string>
+</resources>

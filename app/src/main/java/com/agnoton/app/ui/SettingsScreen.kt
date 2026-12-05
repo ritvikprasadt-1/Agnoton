@@ -56,10 +56,12 @@ internal fun SettingsScreen(
     model: FoundationViewModel,
     onDoctor: () -> Unit,
     onMemory: () -> Unit,
+    onDevice: () -> Unit,
 ) {
     var address by rememberSaveable(prefs.gatewayUrl) { mutableStateOf(prefs.gatewayUrl) }
     ReadingColumn {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        OutlinedButton(onClick = onDevice, modifier = Modifier.fillMaxWidth()) { Text("Device control") }
         SettingsSection("Appearance") {
             ChoiceRow(Appearance.entries, prefs.appearance, { it.name }) { theme ->
                 model.updatePreferences { it.copy(appearance = theme) }

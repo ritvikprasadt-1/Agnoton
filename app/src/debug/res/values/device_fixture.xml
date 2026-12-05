@@ -1,0 +1,10 @@
+<resources>
+    <item name="agnoton_test_screen" type="id" />
+    <item name="fixture_primary" type="id" />
+    <item name="fixture_secondary" type="id" />
+    <item name="fixture_input" type="id" />
+    <item name="fixture_gesture" type="id" />
+    <item name="fixture_done" type="id" />
+    <item name="fixture_ready" type="id" />
+    <item name="fixture_password" type="id" />
+</resources>
