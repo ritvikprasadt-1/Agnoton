@@ -21,7 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      AGNOTON_PACKAGE_BASE: com.agnoton.app.device60preview
+      AGNOTON_PACKAGE_BASE: com.agnoton.app.phase2bpreview
+      AGNOTON_OFFLINE_ONLY: ${{ contains(github.event.head_commit.message || '', '[offline release]') || contains(github.event.head_commit.message || '', '[phase2b release]') }}
+      AGNOTON_COMPANION_ONLY: ${{ contains(github.event.head_commit.message || '', '[companion release]') }}
       AGNOTON_RESEARCH_ONLY: ${{ contains(github.event.head_commit.message || '', '[research smoke]') || contains(github.event.head_commit.message || '', '[research release]') }}
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +45,7 @@ jobs:
           ./gradlew --console=plain -Pphase0SmokeSigning=true -PagnotonCanvasPreview=true check
           :app:lintPlayRelease :app:lintPowerRelease :app:assemblePlayRelease :app:assemblePowerRelease
       - name: Build the debug gateway fixture app
-        run: ./gradlew --console=plain -PagnotonCanvasPreview=true -PagnotonGatewayUrl=http://127.0.0.1:8788 :app:assemblePlayDebug
+        run: ./gradlew --console=plain -PagnotonCanvasPreview=true -PagnotonFixtureExamples=true -PagnotonGatewayUrl=http://127.0.0.1:8788 :app:assemblePlayDebug
       - name: Verify signatures and report APK sizes
         if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
         run: |
@@ -52,6 +54,23 @@ jobs:
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
             wc -c "$apk"
           done | tee build/phase0-smoke/apk-sizes.txt
+      - name: Check companion service in both packaged manifests
+        if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
+        run: |
+          for edition in play power; do
+            apk="app/build/outputs/apk/$edition/release/app-$edition-release.apk"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml \
+              > "build/phase0-smoke/$edition-manifest.txt"
+            awk '/com.agnoton.app.companion.CompanionService/{service=1} service && /foregroundServiceType/ {print; exit}' \
+              "build/phase0-smoke/$edition-manifest.txt" | grep -F '0x40000000'
+            grep -F 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE' "build/phase0-smoke/$edition-manifest.txt"
+            if grep -Fq 'CompanionInstrumentation' "build/phase0-smoke/$edition-manifest.txt"; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
+        with:
+          name: agnoton-power
+          path: app/build/outputs/apk/power/release/app-power-release.apk
       - uses: actions/upload-artifact@v4
         if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
         with:

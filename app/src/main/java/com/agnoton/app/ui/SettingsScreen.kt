@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,11 +58,21 @@ internal fun SettingsScreen(
     onDoctor: () -> Unit,
     onMemory: () -> Unit,
     onDevice: () -> Unit,
+    onLab: () -> Unit,
+    onGuide: () -> Unit,
 ) {
     var address by rememberSaveable(prefs.gatewayUrl) { mutableStateOf(prefs.gatewayUrl) }
     ReadingColumn {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
         OutlinedButton(onClick = onDevice, modifier = Modifier.fillMaxWidth()) { Text("Device control") }
+        OutlinedButton(onClick = onGuide, modifier = Modifier.fillMaxWidth()) { Text("Help & setup") }
+        if (com.agnoton.app.BuildConfig.DEBUG || prefs.localBrain.showLab) {
+            Button(onClick = onLab, modifier = Modifier.fillMaxWidth()) { Text("Model Lab") }
+            SwitchRow("Use Local Brain for chat and Canvas", prefs.localBrain.enabled) { enabled ->
+                model.updatePreferences { it.copy(localBrain = it.localBrain.copy(enabled = enabled)) }
+            }
+        }
+        LocalBrainDeveloperSettings(prefs, model)
         SettingsSection("Appearance") {
             ChoiceRow(Appearance.entries, prefs.appearance, { it.name }) { theme ->
                 model.updatePreferences { it.copy(appearance = theme) }
@@ -118,6 +129,10 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = model::clearShareGrants) { Text("Clear share approvals") }
             OutlinedButton(onClick = onMemory) { Text("Open Memory") }
         }
+        SettingsSection("Offline") { OfflineSettings(prefs.dictationLanguage) }
+        SettingsSection("Companion") {
+            CompanionSetup(prefs, model)
+        }
         SettingsSection("Voice") {
             Text("Dictation language", style = MaterialTheme.typography.titleSmall)
             ChoiceRow(DictationLanguage.entries, prefs.dictationLanguage, { it.label }) { language ->
@@ -136,6 +151,7 @@ internal fun SettingsScreen(
             )
         }
         OutlinedButton(onClick = onDoctor, modifier = Modifier.fillMaxWidth()) { Text("Open Doctor") }
+        PowerUpdates()
     }
 }
 
@@ -222,7 +238,7 @@ private fun <T> ChoiceRow(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     label: String,
     checked: Boolean,
     enabled: Boolean = true,
@@ -243,3 +259,23 @@ private fun SwitchRow(
 }
 
 private const val MAX_ADDRESS_CHARS = 256
+
+@Composable
+private fun LocalBrainDeveloperSettings(
+    prefs: Preferences,
+    model: FoundationViewModel,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) { Text("Developer tools") }
+    if (expanded) {
+        SwitchRow("Show Model Lab", prefs.localBrain.showLab) { enabled ->
+            model.updatePreferences { it.copy(localBrain = it.localBrain.copy(showLab = enabled)) }
+        }
+        SwitchRow("Show experimental model entries", prefs.localBrain.labModels) { enabled ->
+            model.updatePreferences { it.copy(localBrain = it.localBrain.copy(labModels = enabled)) }
+        }
+        SwitchRow("Allow experimental NPU selection", prefs.localBrain.npu) { enabled ->
+            model.updatePreferences { it.copy(localBrain = it.localBrain.copy(npu = enabled)) }
+        }
+    }
+}

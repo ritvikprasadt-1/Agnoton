@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.agnoton.app.companion.StopAll
 import com.agnoton.app.data.BrainMode
 import com.agnoton.app.data.Preferences
 import com.agnoton.design.MicGlyph
@@ -62,6 +63,7 @@ internal fun DictationButton(
             voice.cancel("Dictation timed out. Tap to retry.")
         }
     }
+    LaunchedEffect(voice) { StopAll.events.collect { voice.cancel() } }
     LaunchedEffect(voice.status) { onStatus(voice.status) }
     val listening = voice.phase != VoicePhase.Idle
     val colors = MaterialTheme.colorScheme

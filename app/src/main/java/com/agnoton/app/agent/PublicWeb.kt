@@ -93,7 +93,7 @@ internal class PublicWeb(
         }
 }
 
-private object PublicDns : Dns {
+internal object PublicDns : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         val resolved = Dns.SYSTEM.lookup(hostname)
         if (resolved.any { !publicAddress(it) }) throw UnknownHostException("Address is outside the public web")

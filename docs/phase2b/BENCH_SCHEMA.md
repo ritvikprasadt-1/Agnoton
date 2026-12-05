@@ -1,0 +1,3 @@
+# Model Lab benchmark format v1
+
+The UTF-8 JSON report includes `schemaVersion`, `device`, `os`, `tier`, `model`, `backend`, `flags`, `metrics` and `timestamp`. Flags report thinking and MTP settings. Metrics store model load and time to first token (milliseconds), prefill and decode throughput (tokens per second), brain process PSS (KiB) and Android thermal status. A missing runtime counter is JSON null. The app writes to `Downloads/agnoton-bench/` on Android 10 and above. On older Android versions the system save picker lets the owner choose the destination. Prompts and replies stay out of the report.

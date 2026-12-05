@@ -22,15 +22,26 @@ import com.agnoton.app.brain.LocalBrain
 import com.agnoton.app.brain.Route
 import com.agnoton.app.brain.STATUS_UNAUTHORIZED
 import com.agnoton.app.brain.StreamChunk
+import com.agnoton.app.brain.local.EngineFailure
+import com.agnoton.app.brain.local.GenerationEvent
+import com.agnoton.app.brain.local.LocalBrainController
+import com.agnoton.app.brain.local.ModelManifest
 import com.agnoton.app.brain.pickRoute
 import com.agnoton.app.canvas.Explainers
+import com.agnoton.app.companion.CompanionLive
+import com.agnoton.app.companion.CompanionQueue
+import com.agnoton.app.companion.CompanionStatus
+import com.agnoton.app.companion.MAX_DELAY_MINUTES
+import com.agnoton.app.companion.StopAll
+import com.agnoton.app.companion.TaskKind
+import com.agnoton.app.companion.scheduledResearch
 import com.agnoton.app.data.Boards
+import com.agnoton.app.data.BrainMode
 import com.agnoton.app.data.Conversation
 import com.agnoton.app.data.DeviceSession
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Message
 import com.agnoton.app.data.Preferences
-import com.agnoton.app.data.ResearchMode
 import com.agnoton.app.data.Role
 import com.agnoton.app.data.WebSource
 import com.agnoton.app.data.boardStore
@@ -38,6 +49,10 @@ import com.agnoton.app.data.foundationStore
 import com.agnoton.app.device.DeviceControl
 import com.agnoton.app.device.DeviceRequest
 import com.agnoton.app.device.DeviceSkill
+import com.agnoton.app.extras.ConnectionKind
+import com.agnoton.app.extras.PrivacyHistory
+import com.agnoton.app.offline.OfflineModel
+import com.agnoton.app.offline.localReminder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -45,6 +60,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -84,9 +100,11 @@ class FoundationViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
     private val store = application.foundationStore
-    internal val explainers by lazy { Explainers(store, viewModelScope) }
+    internal val brain by lazy { LocalBrainController(application) }
+    internal val explainers by lazy { Explainers(store, viewModelScope, brain) }
     internal val boards by lazy { Boards(application.boardStore) }
     internal val device by lazy { DeviceControl(application, viewModelScope) }
+    private val offline by lazy { OfflineModel(application) }
     private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     internal val approvals = Approvals()
@@ -113,6 +131,70 @@ class FoundationViewModel(
     private val doctorValue = MutableStateFlow<String?>(null)
     val doctor = doctorValue.asStateFlow()
     private var running: Job? = null
+    private var memoryChange: Job? = null
+    internal val queue by lazy { CompanionQueue.from(application) }
+
+    init {
+        viewModelScope.launch {
+            StopAll.events.collect {
+                stop()
+                memoryChange?.cancel()
+                device.stop()
+                explainers.stop()
+                effectValue.value = null
+                noticeValue.value = "Stopped active and scheduled tasks."
+            }
+        }
+        viewModelScope.launch {
+            combine(reply, device.state, approvals.pending, explainers.state) { answer, action, approval, canvas ->
+                when {
+                    approval != null -> CompanionStatus.Approval
+                    action.running -> CompanionStatus.Acting
+                    answer != null || canvas.loading -> CompanionStatus.Thinking
+                    else -> CompanionStatus.Idle
+                }
+            }.collect { CompanionLive.publish(application, it) }
+        }
+    }
+
+    internal suspend fun scheduleCompanion(
+        kind: TaskKind,
+        content: String,
+        minutes: Int,
+    ): String {
+        val prompt = content.trim()
+        val prefs = data.value?.preferences ?: Preferences()
+        val problem =
+            when {
+                prompt.isEmpty() || prompt.length > MAX_PROMPT_CHARS -> "Enter a short task first."
+                minutes !in 0..MAX_DELAY_MINUTES -> "Enter a task delay in minutes."
+                kind == TaskKind.Chat && !queuedCloudReady(prefs) ->
+                    "Enable cloud chat in Settings before queueing this prompt."
+                kind == TaskKind.Research && scheduledResearch(prompt) == null ->
+                    "Enter a Background lookup such as “Search for Saturn” or “Who is Ada Lovelace?”"
+                else -> null
+            }
+        if (problem != null) return problem
+        return try {
+            if (queue.add(kind, prompt, minutes)) "Task added to the queue." else "The queue is full."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            "Agnoton could not schedule the task."
+        }
+    }
+
+    internal fun stopAll() {
+        viewModelScope.launch {
+            try {
+                StopAll.run(getApplication())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                noticeValue.value = "Could not clear the scheduled tasks. Check the companion queue."
+            }
+        }
+    }
 
     val data =
         store.data
@@ -120,6 +202,11 @@ class FoundationViewModel(
                 lockedValue.value = true
                 noticeValue.value = "Agnoton could not read its local storage. Reopen the app to try again."
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    override fun onCleared() {
+        CompanionLive.publish(getApplication(), CompanionStatus.Idle)
+        super.onCleared()
+    }
 
     internal fun bindReaderHost(host: ViewGroup) {
         readerHost = WeakReference(host)
@@ -160,17 +247,18 @@ class FoundationViewModel(
         }
 
     internal fun forgetMemory(id: String) {
-        if (running?.isActive == true || approvals.pending.value != null) return
-        viewModelScope.launch {
-            val state = data.value ?: return@launch
-            try {
-                noticeValue.value = tasks.run(AgentIntent.Forget(id), state) {}.text
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                noticeValue.value = "Agnoton could not change that memory."
+        if (running?.isActive == true || memoryChange?.isActive == true || approvals.pending.value != null) return
+        memoryChange =
+            viewModelScope.launch {
+                val state = data.value ?: return@launch
+                try {
+                    noticeValue.value = tasks.run(AgentIntent.Forget(id), state) {}.text
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    noticeValue.value = "Agnoton could not change that memory."
+                }
             }
-        }
     }
 
     internal fun writeBoard(action: suspend Boards.() -> Unit) {
@@ -253,6 +341,7 @@ class FoundationViewModel(
             doctorValue.value =
                 try {
                     val config = gateway.check(url)
+                    if (data.value?.preferences?.allowCloud == true) brain.catalogOrder(config.preferredLocalModels)
                     if (config.available) {
                         "Connected · " + config.dailyEnergy + " replies per day"
                     } else {
@@ -276,37 +365,68 @@ class FoundationViewModel(
         running?.cancel()
     }
 
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     private suspend fun respond(prompt: String) {
         var progress: Reply? = null
         var completed = false
         try {
-            val mode = data.value?.preferences?.researchMode ?: ResearchMode.Background
-            val intent = agentIntent(prompt, mode)
-            val state = addTurn(prompt, localOnly = intent != null)
+            val prefs = data.value?.preferences ?: Preferences()
+            val network = hasNetwork()
+            val installed = if (prefs.localBrain.enabled) brain.ready() else null
+            val intent =
+                agentIntent(prompt, prefs.researchMode).takeUnless {
+                    offlineIdentity(it, prefs, network) ||
+                        (
+                            it is AgentIntent.Search &&
+                                it.identify &&
+                                installed != null &&
+                                !prompt.contains(Regex("in (visible|background) mode", RegexOption.IGNORE_CASE))
+                        )
+                }
+            val reminder = localReminder(prompt)
+            val localAnswer = LocalBrain.answer(prompt)
+            val url = effectiveGateway(prefs)
+            val route =
+                pickRoute(
+                    prefs.mode,
+                    prefs.allowCloud,
+                    url.isNotBlank(),
+                    network,
+                    localAnswer != null || installed != null,
+                )
+            val localOnly = intent != null || reminder != null || route == Route.Local
+            val state = addTurn(prompt, localOnly = localOnly)
             val chat = checkNotNull(state.active)
             if (intent != null) {
                 progress = Reply(chat.id, brain = agentLabel(intent), localOnly = true)
                 replyValue.value = progress
                 val initial = progress
+                trackPublicResearch(intent, prefs)
                 val result = tasks.run(intent, state) { status -> replyValue.value = initial.copy(text = status) }
                 progress = initial.copy(text = result.text, sources = result.sources, steps = result.steps)
                 completed = true
                 taskEffect(result, chat.id)
                 return
             }
-            val localAnswer = LocalBrain.answer(prompt)
-            val settings = state.preferences
-            val url = effectiveGateway(settings)
-            val route =
-                pickRoute(settings.mode, settings.allowCloud, url.isNotBlank(), hasNetwork(), localAnswer != null)
-            progress = Reply(chat.id, brain = if (route == Route.Local) "Local" else "Gateway")
+            progress = Reply(chat.id, brain = if (localOnly) "Local" else "Gateway", localOnly = localOnly)
             replyValue.value = progress
-            if (route == Route.Local) {
-                val answer =
-                    localAnswer ?: "Local mode handles time and simple arithmetic. " +
-                        "Enable cloud chat in Settings for other questions."
+            if (reminder != null) {
+                val answer = scheduleCompanion(TaskKind.Reminder, reminder.subject, reminder.delayMinutes)
                 progress = progress.copy(text = answer)
+            } else if (route == Route.Local) {
+                progress =
+                    if (localAnswer == null && installed != null) {
+                        streamLocal(progress, installed, chat.messages) { token ->
+                            progress = token
+                            replyValue.value = token
+                        }
+                    } else if (prefs.localBrain.enabled && localAnswer == null) {
+                        progress.copy(text = "Install a model in Settings → Model Lab or enable a Brain Gateway.")
+                    } else {
+                        localReply(progress, prompt, localAnswer)
+                    }
             } else {
+                PrivacyHistory.add(getApplication(), ConnectionKind.Gateway)
                 callGateway(state, url, chat.messages) { token ->
                     val current = checkNotNull(progress)
                     val text = current.text + token.text
@@ -320,6 +440,8 @@ class FoundationViewModel(
             throw error
         } catch (error: FriendlyError) {
             noticeValue.value = error.message
+        } catch (error: EngineFailure) {
+            noticeValue.value = error.message
         } catch (error: GatewayException) {
             noticeValue.value = error.message
         } catch (_: Exception) {
@@ -327,6 +449,60 @@ class FoundationViewModel(
         } finally {
             finishReply(progress, completed)
         }
+    }
+
+    private suspend fun streamLocal(
+        initial: Reply,
+        model: ModelManifest,
+        messages: List<Message>,
+        onUpdate: (Reply) -> Unit,
+    ): Reply {
+        var current = initial.copy(brain = model.displayName)
+        onUpdate(current)
+        brain.chat(model, messages).collect { event ->
+            when (event) {
+                is GenerationEvent.Token -> {
+                    val text = current.text + event.text
+                    if (text.length > MAX_REPLY_CHARS) throw IOException("The local reply exceeded the display limit.")
+                    current = current.copy(text = text)
+                    onUpdate(current)
+                }
+                is GenerationEvent.Error -> throw EngineFailure(event.code, event.message)
+                else -> Unit
+            }
+        }
+        return current
+    }
+
+    private fun offlineIdentity(
+        intent: AgentIntent?,
+        prefs: Preferences,
+        network: Boolean,
+    ): Boolean =
+        intent is AgentIntent.Search &&
+            intent.identify &&
+            (!network || prefs.mode == BrainMode.Private) &&
+            offline.available()
+
+    private fun trackPublicResearch(
+        intent: AgentIntent,
+        prefs: Preferences,
+    ) {
+        val research = intent is AgentIntent.Search || intent is AgentIntent.Browse || intent == AgentIntent.ReadMore
+        if (research && prefs.allowWeb && prefs.mode != BrainMode.Private) {
+            PrivacyHistory.add(getApplication(), ConnectionKind.PublicResearch)
+        }
+    }
+
+    private suspend fun localReply(
+        reply: Reply,
+        prompt: String,
+        deterministic: String?,
+    ): Reply {
+        if (deterministic != null) return reply.copy(text = deterministic)
+        val generated = offline.answer(prompt)
+        val fallback = "Try time, arithmetic, or a reminder. Download a model in Settings → Offline for chat."
+        return reply.copy(text = generated ?: fallback, brain = if (generated == null) "Local" else "On-device model")
     }
 
     private suspend fun taskEffect(
@@ -464,3 +640,6 @@ private const val MAX_MESSAGES = 16
 private const val MAX_CONVERSATIONS = 12
 private const val MAX_DEVICE_SKILLS = 24
 private const val CHECKING = "Checking gateway…"
+
+private fun queuedCloudReady(prefs: Preferences): Boolean =
+    prefs.allowCloud && prefs.mode != BrainMode.Private && effectiveGateway(prefs).isNotBlank()

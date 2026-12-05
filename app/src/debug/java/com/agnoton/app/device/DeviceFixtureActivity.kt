@@ -43,11 +43,11 @@ class DeviceFixtureActivity : Activity() {
         proof =
             TextView(this).apply {
                 id = R.id.fixture_ready
-                text = "Ready"
+                setText(R.string.fixture_ready_label)
             }
         val toggle = {
             proof.id = R.id.fixture_done
-            proof.text = "Fixture changed"
+            proof.setText(R.string.fixture_changed_label)
         }
         keyboardField =
             EditText(this).apply {
@@ -56,7 +56,7 @@ class DeviceFixtureActivity : Activity() {
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                     setText(PRIVATE_MARKER)
                 }
-                hint = "Fixture input"
+                setHint(R.string.fixture_input_hint)
             }
         gesture =
             View(this).apply {
@@ -75,8 +75,8 @@ class DeviceFixtureActivity : Activity() {
                 isClickable = false
             }
         if (!visual) {
-            content.addView(action(R.id.fixture_primary, "Primary action", toggle))
-            content.addView(action(R.id.fixture_secondary, "Secondary action", toggle))
+            content.addView(action(R.id.fixture_primary, R.string.fixture_primary_label, toggle))
+            content.addView(action(R.id.fixture_secondary, R.string.fixture_secondary_label, toggle))
             content.addView(keyboardField)
         }
         content.addView(gesture, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -92,11 +92,11 @@ class DeviceFixtureActivity : Activity() {
 
     private fun action(
         resource: Int,
-        title: String,
+        title: Int,
         onClick: () -> Unit,
     ) = Button(this).apply {
         id = resource
-        text = title
+        setText(title)
         setOnClickListener { onClick() }
     }
 }

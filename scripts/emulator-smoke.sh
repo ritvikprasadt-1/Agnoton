@@ -144,6 +144,151 @@ verify_research() {
     | tee "$evidence_dir/research-smoke.txt"
 }
 
+verify_companion() {
+  local play runner
+  play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
+  runner="$play/com.agnoton.app.companion.CompanionInstrumentation"
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk
+  adb shell pm grant "$play" android.permission.POST_NOTIFICATIONS
+  adb shell am instrument -w -e stage seed "$runner" | tee "$evidence_dir/companion-queue.txt"
+  grep -Fq 'INSTRUMENTATION_RESULT: scheduled_work_completed=true' "$evidence_dir/companion-queue.txt"
+  adb shell am force-stop "$play"
+  launch "$play" | tee "$evidence_dir/companion-restart.txt"
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  tap "Open companion"
+  wait_label "Companion" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/companion-panel.png"
+  tap "Stop all"
+  adb shell input keyevent 4
+  adb shell am instrument -w -e stage stops "$runner" | tee "$evidence_dir/companion-stops.txt"
+  for check in restored_and_panel_stop notification_stop volume_stop; do
+    grep -Fq "INSTRUMENTATION_RESULT: $check=true" "$evidence_dir/companion-stops.txt"
+  done
+  adb shell am start -W -a android.intent.action.ASSIST -n "$play/com.agnoton.app.MainActivity"
+  wait_label "Companion" >/dev/null
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  research_prompt 'Remember%scompanion%sfixture'
+  wait_label "Saved to memory on this phone." >/dev/null
+  for _ in 1 2 3 4; do
+    if dump && ! find_label "Memory saved" >/dev/null; then break; fi
+    sleep 1
+  done
+  research_prompt 'Forget%scompanion%sfixture'
+  wait_label "Forget this memory?" >/dev/null
+  for _ in 1 2 3 4 5; do
+    adb shell dumpsys activity services "$play/com.agnoton.app.companion.CompanionService" \
+      > "$evidence_dir/companion-foreground.txt"
+    if grep -Fq 'foregroundId=610' "$evidence_dir/companion-foreground.txt"; then break; fi
+    sleep 1
+  done
+  grep -Fq 'foregroundId=610' "$evidence_dir/companion-foreground.txt"
+  tap "Cancel"
+  wait_label "Memory kept." >/dev/null
+  printf '%s\n' 'Scheduled work, process restart, assistant entry, live approval service and three Stop routes passed.' \
+    | tee "$evidence_dir/companion-smoke.txt"
+}
+
+verify_offline() {
+  local play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
+  local power="$play.power"
+  adb install -r app/build/outputs/apk/play/release/app-play-release.apk | tee "$evidence_dir/play-install.txt"
+  adb install -r app/build/outputs/apk/power/release/app-power-release.apk | tee "$evidence_dir/power-install.txt"
+  adb shell cmd connectivity airplane-mode enable
+  adb shell svc wifi disable
+  adb shell svc data disable
+  trap 'adb shell cmd connectivity airplane-mode disable >/dev/null || true' EXIT
+  [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+  launch "$power" | tee "$evidence_dir/power-launch.txt"
+  grep -q 'Status: ok' "$evidence_dir/power-launch.txt"
+  wait_label "Meet Agnoton" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/first-run-guide.png"
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  research_prompt 'Calculate%s864/2'
+  wait_label "432" >/dev/null
+  tap "Commands"
+  tap "Device control"
+  tap "Background"
+  tap "Test private display"
+  for _ in 1 2 3 4 5; do
+    if dump && grep -Eq 'rendered its own content|did not return|did not permit|could not create' "$ui_dump"; then break; fi
+    sleep 1
+  done
+  cp "$ui_dump" "$evidence_dir/private-display.xml"
+  adb exec-out screencap -p > "$evidence_dir/private-display.png"
+  adb shell am force-stop "$power"
+  launch "$play" | tee "$evidence_dir/play-launch.txt"
+  grep -q 'Status: ok' "$evidence_dir/play-launch.txt"
+  wait_label "Meet Agnoton" >/dev/null
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  research_prompt 'Calculate%s864/2'
+  wait_label "432" >/dev/null
+  tap "Commands"
+  dump
+  ! grep -Fq 'text="/history"' "$ui_dump"
+  tap "Help & setup"
+  wait_label "Choose permissions" >/dev/null
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  navigate "Settings" "Appearance"
+  tap "Developer tools"
+  tap "Show Model Lab"
+  tap "Model Lab"
+  wait_label "Import file" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/model-lab.png"
+  adb shell input keyevent 4
+  navigate "Chat" "Message"
+  research_prompt 'Remind%sme%sin%s1%sminute%sto%sstretch'
+  wait_label "Task added to the queue." >/dev/null
+  research_prompt '/builder'
+  wait_label "Create website project" >/dev/null
+  tap "Create website project"
+  wait_label "index.html" >/dev/null
+  tap "Preview"
+  wait_label "Start with a short description of your project." >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/builder-airplane.png"
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  research_prompt '/today'
+  wait_label "Your briefing" >/dev/null
+  tap "Study"
+  wait_label "Study cards" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/today-airplane.png"
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  tap "Commands"
+  tap "New chat"
+  research_prompt 'Animate%sa%s1%sm%spendulum'
+  wait_label "A swing losing energy" >/dev/null
+  adb shell am force-stop "$play"
+  launch "$play" >/dev/null
+  navigate "Canvas" "Open boards"
+  wait_label "A swing losing energy" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/cached-airplane.png"
+  bash scripts/beta-device-check.sh "$play" "$evidence_dir/offline-device"
+  if ! bash scripts/emulator-startup-profile.sh "$play" "$evidence_dir/offline-device" \
+      > "$evidence_dir/offline-device/profile-log.txt" 2>&1; then
+    printf '%s\n' 'No app-owned startup profile rules were captured on this emulator.' \
+      >> "$evidence_dir/offline-device/profile-log.txt"
+  fi
+  printf '%s\n' 'Signed Play and Power verified local arithmetic in airplane mode.' \
+    'Signed Play also verified the guide, menu, Model Lab entry, reminder, generated pendulum, Builder preview and Today.' \
+    | tee "$evidence_dir/offline-smoke.txt"
+}
+
+if [[ "${AGNOTON_OFFLINE_ONLY:-false}" == true ]]; then
+  verify_offline
+  exit 0
+fi
+
+if [[ "${AGNOTON_COMPANION_ONLY:-false}" == true ]]; then
+  verify_companion
+  exit 0
+fi
+
 if [[ "${AGNOTON_RESEARCH_ONLY:-false}" == true ]]; then
   play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
   adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk
@@ -174,14 +319,14 @@ for edition in play power; do
   wait_label "Get started" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/$edition-welcome.png"
   tap "Get started"
-  wait_label "Calculate 24 × 18" >/dev/null
+  wait_label "Message" >/dev/null
   wait_label "Dictate" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/$edition-chat.png"
 done
 
 play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
 launch "$play" >/dev/null
-tap "Calculate 24 × 18"
+research_prompt 'Calculate%s864/2'
 wait_label "432" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-local-reply.png"
 tap "Commands"
@@ -189,7 +334,7 @@ wait_label "Open Canvas" >/dev/null
 adb shell input keyevent 4
 tap "Back to history"
 wait_label "Search chats" >/dev/null
-wait_label "Calculate 24 × 18" >/dev/null
+wait_label "Calculate 864/2" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-history.png"
 navigate "Settings" "Appearance"
 tap "Reduce motion"

@@ -17,6 +17,7 @@ if (new URLSearchParams(location.search).get("theme") === "light") document.docu
 const queries = new URLSearchParams(location.search);
 const boardMode = queries.get("book") === "1";
 const showExamples = !boardMode || queries.get("examples") === "1";
+get("starterPrompts").hidden = !showExamples;
 const articles = new Map((showExamples ? [...STUDIO_LESSONS, ...library] : []).map(item => [item.id, item]));
 document.documentElement.toggleAttribute("data-book", boardMode);
 get("livePage").hidden = boardMode;

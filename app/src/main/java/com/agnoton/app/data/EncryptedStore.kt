@@ -28,7 +28,7 @@ internal val Context.boardStore by dataStore(
     serializer = EncryptedData(BoardLibrary(), BoardLibrary.serializer(), "boards", BOARD_FILE_LIMIT),
 )
 
-private class EncryptedData<T>(
+internal class EncryptedData<T>(
     override val defaultValue: T,
     private val serializer: KSerializer<T>,
     store: String,

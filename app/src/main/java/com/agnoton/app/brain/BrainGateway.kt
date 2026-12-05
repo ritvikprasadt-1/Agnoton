@@ -40,6 +40,7 @@ internal data class GatewayConfig(
     val available: Boolean,
     val dailyEnergy: Int,
     val smart: Boolean = false,
+    val preferredLocalModels: List<String> = emptyList(),
 )
 
 @Serializable

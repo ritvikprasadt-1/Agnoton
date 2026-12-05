@@ -2,7 +2,7 @@
 
 ## Fixture suite
 
-Run the GitHub **Device control qualification** workflow. It installs the Power debug fixture on Android 14 and Android 16 emulators. The instrumentation produces an independent result for 30 requests, including node taps, text entry in six writing systems, tap and text sequences, and gesture-only controls. It also checks password screen refusal, Background leaving display 0 untouched, local visual change, and the absence of a synthetic password marker in Android logs. The workflow signs Play and Power test APKs and checks that Play lacks the service and both signed builds omit the instrumentation.
+Run the GitHub **Device control qualification** workflow. It installs the Power debug fixture on Android 14 and Android 16 emulators. The instrumentation produces an independent result for 30 requests, including node taps, multilingual text entry, tap and text sequences, and gesture-only controls. It also checks password screen refusal, Background leaving display 0 untouched, local visual change, and the absence of a synthetic password marker in Android logs. The workflow signs Play and Power test APKs and checks that Play lacks the service and both signed builds omit the instrumentation.
 
 ## Physical acceptance
 

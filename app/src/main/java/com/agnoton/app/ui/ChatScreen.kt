@@ -4,12 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -72,6 +69,7 @@ internal fun ChatScreen(
     model: FoundationViewModel,
     incomingQuestion: String?,
     onQuestionUsed: () -> Unit,
+    companionSafe: Boolean,
     onCommand: (ChatCommand) -> Unit,
     onVisualize: (String) -> Unit,
 ) {
@@ -98,6 +96,7 @@ internal fun ChatScreen(
             ChatHeader(
                 if (local) "Local" else "Cloud",
                 menu,
+                data.preferences.takeIf { companionSafe && it.companionEnabled },
                 onMenu = { menu = it },
                 onCommand = onCommand,
             )
@@ -108,10 +107,20 @@ internal fun ChatScreen(
             ) {
                 if (messages.isEmpty()) {
                     item {
-                        Starter(data.preferences.reduceMotion, onVisualize) { if (reply == null) model.send(it) }
+                        ChatWelcome(data.preferences.reduceMotion, onCommand)
                     }
                 }
                 items(messages) { MessageBubble(it, onSource = model::openSource) }
+                val last = messages.lastOrNull()
+                if (currentReply == null && last?.role == Role.Assistant) {
+                    item {
+                        SpeakLocal(
+                            last.text,
+                            data.preferences.dictationLanguage.tag
+                                .substringBefore('-'),
+                        )
+                    }
+                }
                 if (currentReply != null) {
                     item {
                         val pending = currentReply.text.ifBlank { "Preparing reply…" }
@@ -160,6 +169,7 @@ private fun routeDraft(
 private fun ChatHeader(
     status: String,
     menuOpen: Boolean,
+    companion: Preferences?,
     onMenu: (Boolean) -> Unit,
     onCommand: (ChatCommand) -> Unit,
 ) {
@@ -173,19 +183,19 @@ private fun ChatHeader(
         }
         Text(
             "Agnoton",
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         BrainLabel(status)
+        companion?.let { CompanionOrb(it.reduceMotion) { onCommand(ChatCommand.Companion) } }
         Box {
             IconButton(onClick = { onMenu(true) }) { Icon(Icons.Filled.MoreVert, "Commands") }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
                 for (command in ChatCommand.entries.filter { it != ChatCommand.Menu }) {
                     DropdownMenuItem(
                         text = { Text(command.description) },
-                        trailingIcon = { Text(command.text, style = MaterialTheme.typography.labelMedium) },
                         onClick = {
                             onMenu(false)
                             onCommand(command)
@@ -198,57 +208,19 @@ private fun ChatHeader(
 }
 
 @Composable
-private fun Starter(
+private fun ChatWelcome(
     reduceMotion: Boolean,
-    onVisualize: (String) -> Unit,
-    onPrompt: (String) -> Unit,
+    onCommand: (ChatCommand) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val orbSize = if (maxWidth < AgnotonSize.narrowScreen) AgnotonSize.narrowOrb else AgnotonSize.orb
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = AgnotonSpacing.small),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
-        ) {
-            CoreOrb(Modifier.size(orbSize), reduceMotion = reduceMotion)
-            Text("What’s on your mind?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Text(
-                "Try a prompt or write your own.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small)) {
-                StarterRow("Animate a pulsar in 3D", onVisualize)
-                StarterRow("Calculate 24 × 18", onPrompt)
-                StarterRow("Who is Ada Lovelace?", onPrompt)
-            }
-        }
-    }
-}
-
-@Composable
-private fun StarterRow(
-    prompt: String,
-    onPrompt: (String) -> Unit,
-) {
-    Surface(
-        onClick = { onPrompt(prompt) },
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.medium,
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = AgnotonSpacing.large),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
     ) {
-        Row(
-            Modifier.heightIn(min = AgnotonSize.tap).padding(horizontal = AgnotonSpacing.inset),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
-        ) {
-            Text(prompt, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(
-                "↗",
-                modifier = Modifier.clearAndSetSemantics {},
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+        CoreOrb(Modifier.size(AgnotonSize.narrowOrb), reduceMotion = reduceMotion)
+        Text("How can I help?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        TextButton(onClick = { onCommand(ChatCommand.Canvas) }) { Text("Open Canvas") }
+        TextButton(onClick = { onCommand(ChatCommand.Help) }) { Text("Help & setup") }
     }
 }
 
@@ -319,7 +291,8 @@ private fun MessageBubble(
                 verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.small),
             ) {
                 if (!user && message.brain.isNotEmpty()) BrainLabel(message.brain)
-                if (user || streaming || message.localOnly) {
+                val plainLocal = message.localOnly && message.brain != "Local"
+                if (user || streaming || plainLocal) {
                     Text(message.text, style = MaterialTheme.typography.bodyLarge)
                 } else {
                     RichReply(message.text)

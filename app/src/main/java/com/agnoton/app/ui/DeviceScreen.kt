@@ -42,10 +42,11 @@ import com.agnoton.app.device.EditionDeviceBridge
 import com.agnoton.app.device.MAX_INPUT_LENGTH
 import com.agnoton.app.device.MAX_STEPS
 import com.agnoton.app.device.settingsShortcuts
+import com.agnoton.app.device.verifyPrivateDisplay
 import com.agnoton.design.AgnotonSpacing
 
 @Composable
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 internal fun DeviceScreen(
     control: DeviceControl,
     skills: List<DeviceSkill>,
@@ -83,6 +84,9 @@ internal fun DeviceScreen(
         }
         DeviceReadiness(mode, capabilities.visibleAccess) {
             activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        if (mode == DeviceMode.Background && EditionDeviceBridge.SUPPORTS_ACCESSIBILITY) {
+            IsolatedDisplayCheck { verifyPrivateDisplay(activity) }
         }
         if (mode == DeviceMode.Visible) {
             AppPicker(control, target) { selected ->
@@ -160,7 +164,10 @@ private fun DeviceReadiness(
 ) {
     when {
         mode == DeviceMode.Background ->
-            Text("Background control is unavailable while isolated display testing is pending.")
+            Text(
+                "Scheduled tasks and public web research can run in the background. " +
+                    "Hidden app control requires device qualification.",
+            )
         visible -> Text("Visible controls ready. Agnoton shows a Stop button while it acts.")
         EditionDeviceBridge.SUPPORTS_ACCESSIBILITY -> {
             Text("You can open apps now. Enable Agnoton in Accessibility settings to use their controls.")

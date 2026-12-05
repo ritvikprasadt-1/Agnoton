@@ -12,6 +12,7 @@ internal class CanvasVoice(
     private val context: Context,
     private val range: (Int, Int) -> Unit,
     private val status: (String) -> Unit,
+    private val language: String = Locale.ENGLISH.language,
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var engine: TextToSpeech? = null
@@ -51,13 +52,13 @@ internal class CanvasVoice(
         if (released) return
         val voice =
             engine?.voices?.firstOrNull {
-                !it.isNetworkConnectionRequired && it.locale.language == Locale.ENGLISH.language
+                !it.isNetworkConnectionRequired && it.locale.language == language
             }
         if (result != TextToSpeech.SUCCESS || voice == null || engine?.setVoice(voice) != TextToSpeech.SUCCESS) {
             engine?.shutdown()
             engine = null
             pending = null
-            status("Install an offline English system voice to hear the narration.")
+            status("Install an offline system voice for this language.")
             return
         }
         engine?.setOnUtteranceProgressListener(

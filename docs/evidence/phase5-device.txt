@@ -1,0 +1,28 @@
+Agnoton 0.6.0 device qualification
+Source: cf81339
+Build and verification: https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47470997459
+Release: both APKs signed, release lint and manifest boundaries passed.
+JVM: eight device-specific tests passed in each edition.
+
+Android API 34, x86_64 emulator, Power debug
+INSTRUMENTATION_RESULT: accessibility=true
+INSTRUMENTATION_RESULT: background_left_display_zero_untouched=true
+INSTRUMENTATION_RESULT: blocked_sensitive_screen=true
+INSTRUMENTATION_RESULT: device_suite=30/30
+INSTRUMENTATION_RESULT: failed_case_numbers=
+INSTRUMENTATION_RESULT: screen_local_vision=true
+INSTRUMENTATION_CODE: -1
+PASS: synthetic private field absent from Android logs
+
+Android API 36, x86_64 emulator, Power debug
+INSTRUMENTATION_RESULT: accessibility=true
+INSTRUMENTATION_RESULT: background_left_display_zero_untouched=true
+INSTRUMENTATION_RESULT: blocked_sensitive_screen=true
+INSTRUMENTATION_RESULT: device_suite=30/30
+INSTRUMENTATION_RESULT: failed_case_numbers=
+INSTRUMENTATION_RESULT: screen_local_vision=true
+INSTRUMENTATION_CODE: -1
+PASS: synthetic private field absent from Android logs
+
+Background rejection confirms that an unqualified request caused no change on display 0.
+Active Shizuku isolation, hardware device performance and TalkBack remain unverified.

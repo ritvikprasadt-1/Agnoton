@@ -180,3 +180,7 @@ The agent should rarely interrupt. It interrupts only when a mistake would be co
 ### 11. Delivery order
 
 Phase 0 audit and spikes → 1 foundation and gateway → 2 canvas → 3 voice → 4 agent core, web and memory → 5 device control → 6 companion and modes → 7 offline, Termux, builder → 8 extras, polish, release. Exit criteria are in Part 2.
+
+## Phase 2B local-first rules
+
+Prefer a verified installed local model for general requests when Local Brain is enabled and the device can run it. Preserve deterministic commands and explicit user privacy settings. Cloud access requires the existing opt-in. Keep local inference in the unexported `:brain` process, and keep model files app-private. Ship only approved, revision-pinned model metadata with verifiable checksums. Keep both Local Brain feature flags off by default until the physical-device exit checks pass. See [the repository map](docs/phase2b/REPO_MAP.md) and [architecture decision](docs/decisions/0014-local-first-engine.md).

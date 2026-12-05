@@ -127,7 +127,7 @@ dialog form[method=dialog]:not(.dialog-title form) { margin-top: .45rem; }
   --line: #ded8cc;
   --inset: #ece7de;
 }
-[data-book] main { max-width: 50rem; padding: 4rem clamp(.8rem, 4vw, 2.2rem) 7.4rem; }
+[data-book] main { max-width: 50rem; padding: .55rem clamp(.8rem, 4vw, 2.2rem) 7.4rem; }
 [data-book] #story { display: grid; gap: 2rem; }
 .board-page, #livePage { min-width: 0; }
 .board-page { padding-top: .85rem; border-top: 1px solid var(--line); }
@@ -142,7 +142,7 @@ dialog form[method=dialog]:not(.dialog-title form) { margin-top: .45rem; }
 .board-page p { margin: .7rem .1rem 0; color: var(--muted); overflow-wrap: anywhere; }
 .board-page .stage { margin-top: .45rem; }
 .board-page svg { width: 100%; display: block; }
-.board-page > button { min-height: 40px; margin-top: .6rem; }
+.board-page > button { min-height: 48px; margin-top: .6rem; }
 [data-book] #livePage .scene-heading { gap: .75rem; margin-bottom: .85rem; }
 [data-book] #position { font-size: .76rem; }
 [data-book] .stage { border-radius: .8rem; }
@@ -173,7 +173,15 @@ dialog form[method=dialog]:not(.dialog-title form) { margin-top: .45rem; }
 }
 [data-book] #caption { color: inherit; font-size: clamp(1rem, 3.8vw, 1.2rem); margin: 0; max-height: 5.75em; overflow: auto; }
 .reading-controls { display: flex; gap: .4rem; align-items: center; margin-bottom: .5rem; }
-[data-book] .reading-controls { position: fixed; top: .55rem; right: .8rem; z-index: 5; }
+[data-book] .reading-controls {
+  position: sticky;
+  top: 0;
+  justify-content: flex-end;
+  z-index: 5;
+  background: var(--panel);
+  padding-block: .35rem;
+  border-bottom: 1px solid var(--line);
+}
 .reading-controls > button, .reading-controls > details > summary {
   border-radius: 2rem;
   min-width: 48px;

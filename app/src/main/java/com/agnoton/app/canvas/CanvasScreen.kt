@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import com.agnoton.app.BuildConfig
+import com.agnoton.app.companion.StopAll
 import com.agnoton.app.data.SavedBoard
 import com.agnoton.design.AgnotonSpacing
 import org.json.JSONObject
@@ -68,6 +69,13 @@ internal fun SceneSurface(
             dispatch.view = null
             web.stopLoading()
             web.destroy()
+        }
+    }
+    LaunchedEffect(web) {
+        StopAll.events.collect {
+            voice.pause()
+            exports.close()
+            web.deliver("pause")
         }
     }
     SceneBridge(web, ready, board, model, request, onRequestUsed, dispatch)

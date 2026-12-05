@@ -7,4 +7,9 @@
     <item name="fixture_done" type="id" />
     <item name="fixture_ready" type="id" />
     <item name="fixture_password" type="id" />
+    <string name="fixture_ready_label" translatable="false">Ready</string>
+    <string name="fixture_changed_label" translatable="false">Fixture changed</string>
+    <string name="fixture_input_hint" translatable="false">Fixture input</string>
+    <string name="fixture_primary_label" translatable="false">Primary action</string>
+    <string name="fixture_secondary_label" translatable="false">Secondary action</string>
 </resources>
