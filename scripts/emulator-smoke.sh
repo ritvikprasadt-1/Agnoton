@@ -231,6 +231,11 @@ verify_offline() {
   wait_label "A lighthouse in space" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/cached-airplane.png"
   bash scripts/beta-device-check.sh "$play" "$evidence_dir/offline-device"
+  if ! bash scripts/emulator-startup-profile.sh "$play" "$evidence_dir/offline-device" \
+      > "$evidence_dir/offline-device/profile-log.txt" 2>&1; then
+    printf '%s\n' 'No app-owned startup profile rules were captured on this emulator.' \
+      >> "$evidence_dir/offline-device/profile-log.txt"
+  fi
   printf '%s\n' 'Airplane mode verified local arithmetic, reminder, saved explainer, Builder preview and Today.' \
     | tee "$evidence_dir/offline-smoke.txt"
 }
