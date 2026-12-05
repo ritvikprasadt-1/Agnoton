@@ -29,10 +29,14 @@ internal class LocalBrainController(
         withContext(Dispatchers.IO) {
             if (!android.os.Process.is64Bit()) return@withContext null
             val profile = DeviceProfiler(context).profile()
+            val running = host.info()?.modelId
             models
                 .list()
                 .sortedBy { order.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
-                .firstOrNull { profile.fits(host.memoryEstimate(it)) }
+                .firstOrNull {
+                    val bytes = if (running == it.id) WARM_GENERATION_HEADROOM else host.memoryEstimate(it)
+                    profile.fits(bytes)
+                }
         }
 
     fun chat(
@@ -94,3 +98,5 @@ private const val CHAT_HISTORY_CHARS = 520
 private const val SCENE_TOPIC_CHARS = 160
 private const val SCENE_TEMPERATURE = 0.35
 private const val SCENE_DEADLINE_MS = 100_000L
+
+private const val WARM_GENERATION_HEADROOM = 768L * 1024L * 1024L
