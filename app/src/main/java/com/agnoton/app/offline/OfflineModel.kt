@@ -5,6 +5,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.os.Process
+import android.os.storage.StorageManager
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.agnoton.app.extras.ConnectionKind
@@ -60,7 +61,7 @@ internal class OfflineModel(
         if (!supported()) return snapshot()
         val now = snapshot()
         if (installed.exists() || now.startsWith("Wi-Fi") || now.startsWith("Downloaded")) return now
-        if (context.filesDir.usableSpace < REQUIRED_DISK) {
+        if (!hasRoomForModel()) {
             return "Free at least 800 MiB to download and verify the model."
         }
         if (downloadId >= 0) manager.remove(downloadId)
@@ -164,6 +165,19 @@ internal class OfflineModel(
                 }
             }
         }
+
+    private fun hasRoomForModel(): Boolean {
+        val storage = context.getSystemService(StorageManager::class.java)
+        val staging = context.getExternalFilesDir("models") ?: return false
+        val privateVolume = storage.getUuidForPath(context.filesDir)
+        val stagingVolume = storage.getUuidForPath(staging)
+        return if (privateVolume == stagingVolume) {
+            storage.getAllocatableBytes(privateVolume) >= REQUIRED_DISK
+        } else {
+            storage.getAllocatableBytes(privateVolume) >= MODEL_BYTES &&
+                storage.getAllocatableBytes(stagingVolume) >= MODEL_BYTES
+        }
+    }
 
     private fun memory() =
         ActivityManager.MemoryInfo().also {
