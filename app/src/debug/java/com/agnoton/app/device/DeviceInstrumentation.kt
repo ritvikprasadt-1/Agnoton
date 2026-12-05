@@ -22,6 +22,7 @@ class DeviceInstrumentation : Instrumentation() {
             startActivitySync(
                 Intent(targetContext, DeviceFixtureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as DeviceFixtureActivity
+        sendStatus(FIXTURE_READY_STATUS, Bundle().apply { putString("fixture_state", "started") })
         val result =
             runBlocking {
                 withContext(Dispatchers.Main) {
@@ -114,5 +115,6 @@ private data class FixtureTask(
 }
 
 private const val FIXTURE_WAIT_MS = 320L
-private const val SERVICE_WAIT_POLLS = 16
+private const val SERVICE_WAIT_POLLS = 50
+private const val FIXTURE_READY_STATUS = 1
 private const val REQUIRED_SUITE_PASSES = 24

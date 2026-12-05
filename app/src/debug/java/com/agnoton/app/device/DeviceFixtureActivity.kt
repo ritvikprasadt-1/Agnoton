@@ -96,7 +96,7 @@ class DeviceFixtureActivity : Activity() {
         onClick: () -> Unit,
     ) = Button(this).apply {
         id = resource
-            setText(title)
+        setText(title)
         setOnClickListener { onClick() }
     }
 }
