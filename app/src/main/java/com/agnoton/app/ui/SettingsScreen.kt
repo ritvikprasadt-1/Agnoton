@@ -118,6 +118,7 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = model::clearShareGrants) { Text("Clear share approvals") }
             OutlinedButton(onClick = onMemory) { Text("Open Memory") }
         }
+        SettingsSection("Offline") { OfflineSettings() }
         SettingsSection("Companion") {
             CompanionSetup(prefs, model)
         }
@@ -139,6 +140,7 @@ internal fun SettingsScreen(
             )
         }
         OutlinedButton(onClick = onDoctor, modifier = Modifier.fillMaxWidth()) { Text("Open Doctor") }
+        PowerUpdates()
     }
 }
 

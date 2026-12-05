@@ -34,7 +34,13 @@ internal data class TaskContent(
     val sources: List<WebSource> = emptyList(),
 )
 
-internal enum class TaskKind { Reminder, Research }
+internal enum class TaskKind(
+    val label: String,
+) {
+    Reminder("Reminder"),
+    Research("Public research"),
+    Chat("Cloud chat"),
+}
 
 internal enum class TaskState { Waiting, Running, Done, Stopped, Failed }
 
@@ -146,7 +152,7 @@ internal class CompanionQueue private constructor(
             OneTimeWorkRequestBuilder<CompanionWorker>()
                 .setInputData(workDataOf(TASK_ID to task.id))
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-        if (task.kind == TaskKind.Research.name) {
+        if (task.kind != TaskKind.Reminder.name) {
             request.setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         }
         work.enqueueUniqueWork(workName(task.id), ExistingWorkPolicy.KEEP, request.build())

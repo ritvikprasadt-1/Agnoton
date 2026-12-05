@@ -86,7 +86,7 @@ internal object CompanionNotifications {
         val notice =
             base(context, ACTIVE_CHANNEL)
                 .setContentTitle("Agnoton task running")
-                .setContentText("Checking a public source")
+                .setContentText("Working on your queued request")
                 .setContentIntent(open(context))
                 .addAction(stop(context))
                 .setOnlyAlertOnce(true)
@@ -106,7 +106,8 @@ internal object CompanionNotifications {
             when {
                 task.state == TaskState.Failed.name -> "Agnoton task needs attention"
                 task.kind == TaskKind.Reminder.name -> "Agnoton reminder due"
-                else -> "Agnoton research is ready"
+                task.kind == "Routine" -> "Agnoton routine due"
+                else -> "Agnoton task result is ready"
             }
         val notice =
             base(context, RESULT_CHANNEL)

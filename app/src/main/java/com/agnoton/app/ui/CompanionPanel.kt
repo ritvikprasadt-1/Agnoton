@@ -238,14 +238,14 @@ private fun CompanionSchedule(
     var minutes by remember { mutableStateOf("") }
     Row(horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap)) {
         TaskKind.entries.forEach { kind ->
-            FilterChip(selected = type == kind, onClick = { type = kind }, label = { Text(kind.name) })
+            FilterChip(selected = type == kind, onClick = { type = kind }, label = { Text(kind.label) })
         }
     }
     OutlinedTextField(
         request,
         { request = it.take(MAX_PROMPT_CHARS) },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(if (type == TaskKind.Reminder) "Reminder" else "Public web request") },
+        label = { Text(type.label) },
     )
     OutlinedTextField(
         minutes,
@@ -260,7 +260,13 @@ private fun CompanionSchedule(
         onClick = { if (delay != null) add(type, request, delay) },
         enabled = delay != null && request.isNotBlank(),
     ) { Text("Add to queue") }
-    Text("Android schedules these tasks when it can. Notification previews omit their contents.")
+    Text(
+        if (type == TaskKind.Chat) {
+            "Sends only this prompt to your configured gateway when connected."
+        } else {
+            "Android schedules these tasks when it can. Notifications omit their contents."
+        },
+    )
 }
 
 @Composable

@@ -1,0 +1,71 @@
+name: Build beta release candidates
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Power update channel
+        type: choice
+        options: [beta, stable]
+        default: beta
+
+permissions:
+  contents: read
+
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Test and package production IDs
+        run: >-
+          ./gradlew --console=plain check
+          :app:lintPlayRelease :app:lintPowerRelease
+          :app:assemblePowerRelease :app:bundlePlayRelease
+      - name: Sign Power and create update manifest
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.AGNOTON_POWER_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.AGNOTON_POWER_STORE_PASSWORD }}
+          SIGNING_ALIAS: ${{ secrets.AGNOTON_POWER_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.AGNOTON_POWER_KEY_PASSWORD }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+        run: |
+          : "${SIGNING_KEYSTORE:?Configure the Power release keystore in GitHub secrets}"
+          : "${SIGNING_PASSWORD:?Configure the Power release keystore password}"
+          : "${SIGNING_ALIAS:?Configure the Power release signing alias}"
+          : "${SIGNING_KEY_PASSWORD:?Configure the Power release signing key password}"
+          signing_file="$(mktemp "$RUNNER_TEMP/agnoton-keystore.XXXXXX")"
+          aligned_file="$(mktemp "$RUNNER_TEMP/agnoton-aligned.XXXXXX")"
+          trap 'rm -f "$signing_file" "$aligned_file"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$signing_file"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk="app/build/outputs/apk/power/release/app-power-release-unsigned.apk"
+          mkdir -p build/beta
+          "$tools/zipalign" -P 16 -f 4 "$apk" "$aligned_file"
+          "$tools/apksigner" sign --ks "$signing_file" --ks-key-alias "$SIGNING_ALIAS" \
+            --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_KEY_PASSWORD \
+            --out build/beta/agnoton-power.apk "$aligned_file"
+          "$tools/apksigner" verify --print-certs build/beta/agnoton-power.apk > build/beta/signature.txt
+          "$tools/aapt" dump badging build/beta/agnoton-power.apk > build/beta/package.txt
+          python3 scripts/channel-manifest.py build/beta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: power-update-candidate
+          path: build/beta/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-policy-review-aab
+          path: app/build/outputs/bundle/playRelease/app-play-release.aab

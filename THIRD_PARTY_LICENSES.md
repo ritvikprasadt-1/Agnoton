@@ -24,3 +24,5 @@ Studio adds Konva for the vector editor and Three.js for interactive 3D and GLB.
 Phase 4 uses jsoup 1.21.2 under MIT to extract text from HTML. The offline snapshot WebView receives escaped text. [jsoup licence](https://jsoup.org/license)
 
 Phase 6 adds AndroidX Room and WorkManager (Apache-2.0). KSP runs at build time. [AndroidX license](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt)
+
+Phase 7 uses LiteRT-LM 0.16.1 and the optional SmolLM2 360M checkpoint, both Apache-2.0. Model weights download separately. Android and Termux supply optional speech and Python services, respectively. [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) · [SmolLM2](https://huggingface.co/litert-community/SmolLM2-360M-Instruct)

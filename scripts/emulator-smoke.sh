@@ -190,6 +190,55 @@ verify_companion() {
     | tee "$evidence_dir/companion-smoke.txt"
 }
 
+verify_offline() {
+  local play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk
+  adb shell cmd connectivity airplane-mode enable
+  adb shell svc wifi disable
+  adb shell svc data disable
+  trap 'adb shell cmd connectivity airplane-mode disable >/dev/null || true' EXIT
+  [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+  launch "$play"
+  tap "Get started"
+  wait_label "Message" >/dev/null
+  tap "Calculate 24 × 18"
+  wait_label "432" >/dev/null
+  research_prompt 'Remind%sme%sin%s1%sminute%sto%sstretch'
+  wait_label "Task added to the queue." >/dev/null
+  research_prompt '/builder'
+  wait_label "Create website project" >/dev/null
+  tap "Create website project"
+  wait_label "index.html" >/dev/null
+  tap "Preview"
+  wait_label "Start with a short description of your project." >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/builder-airplane.png"
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  research_prompt '/today'
+  wait_label "Your briefing" >/dev/null
+  tap "Study"
+  wait_label "Study cards" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/today-airplane.png"
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  tap "Commands"
+  tap "New chat"
+  tap "Animate a pulsar in 3D"
+  wait_label "A lighthouse in space" >/dev/null
+  adb shell am force-stop "$play"
+  launch "$play" >/dev/null
+  navigate "Canvas" "Open boards"
+  wait_label "A lighthouse in space" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/cached-airplane.png"
+  printf '%s\n' 'Airplane mode verified local arithmetic, reminder, saved explainer, Builder preview and Today.' \
+    | tee "$evidence_dir/offline-smoke.txt"
+}
+
+if [[ "${AGNOTON_OFFLINE_ONLY:-false}" == true ]]; then
+  verify_offline
+  exit 0
+fi
+
 if [[ "${AGNOTON_COMPANION_ONLY:-false}" == true ]]; then
   verify_companion
   exit 0

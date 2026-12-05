@@ -11,5 +11,7 @@ internal enum class ChatCommand(
     Settings("/settings", "Settings"),
     Device("/device", "Device control"),
     Companion("/companion", "Companion"),
+    Builder("/builder", "Builder"),
+    Today("/today", "Today tools"),
     Menu("/menu", "Open commands"),
 }

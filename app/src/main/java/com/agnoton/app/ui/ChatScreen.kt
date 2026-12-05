@@ -114,6 +114,16 @@ internal fun ChatScreen(
                     }
                 }
                 items(messages) { MessageBubble(it, onSource = model::openSource) }
+                val last = messages.lastOrNull()
+                if (currentReply == null && last?.role == Role.Assistant) {
+                    item {
+                        SpeakLocal(
+                            last.text,
+                            data.preferences.dictationLanguage.tag
+                                .substringBefore('-'),
+                        )
+                    }
+                }
                 if (currentReply != null) {
                     item {
                         val pending = currentReply.text.ifBlank { "Preparing reply…" }

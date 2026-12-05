@@ -11,6 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.agnoton.app.data.DictationLanguage
+import com.agnoton.app.extras.ConnectionKind
+import com.agnoton.app.extras.PrivacyHistory
 
 internal enum class VoicePhase { Idle, Listening, Finishing }
 
@@ -35,6 +37,7 @@ internal class VoiceDictation(
             engine.setRecognitionListener(Listener(engine, language))
             phase = VoicePhase.Listening
             status = "Listening…"
+            if (system) PrivacyHistory.add(context, ConnectionKind.SystemSpeech)
             engine.startListening(intent(language, system))
         } catch (_: RuntimeException) {
             cancel("The speech service couldn't start. Try again or check Voice settings.")

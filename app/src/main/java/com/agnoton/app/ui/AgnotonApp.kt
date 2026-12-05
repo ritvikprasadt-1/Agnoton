@@ -65,6 +65,7 @@ import com.agnoton.app.canvas.CanvasScreen
 import com.agnoton.app.data.Appearance
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.WebSource
+import com.agnoton.app.extras.SharedMaterial
 import com.agnoton.design.AgnotonSize
 import com.agnoton.design.AgnotonSpacing
 import com.agnoton.design.AgnotonTheme
@@ -86,11 +87,15 @@ private const val DOCTOR = "doctor"
 private const val READER = "reader"
 private const val MEMORY = "memory"
 private const val DEVICE = "device"
+private const val BUILDER = "builder"
+private const val TODAY = "today"
 
 @Composable
-fun AgnotonApp(
+internal fun AgnotonApp(
     model: FoundationViewModel,
     companionEntry: Int,
+    todayEntry: Int,
+    shared: SharedMaterial?,
     onTheme: (Boolean) -> Unit,
 ) {
     val state by model.data.collectAsStateWithLifecycle()
@@ -123,7 +128,7 @@ fun AgnotonApp(
                         SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
                     }
                 }
-                else -> Workspace(current, model, messages, companionEntry)
+                else -> Workspace(current, model, messages, companionEntry, todayEntry, shared)
             }
         }
     }
@@ -193,12 +198,14 @@ private fun WelcomeContent(modifier: Modifier) {
 }
 
 @Composable
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 private fun Workspace(
     state: FoundationState,
     model: FoundationViewModel,
     messages: SnackbarHostState,
     companionEntry: Int,
+    todayEntry: Int,
+    shared: SharedMaterial?,
 ) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
@@ -206,6 +213,9 @@ private fun Workspace(
     val safeCompanion = rememberCompanionSafety()
     var orbAtStart by rememberSaveable { mutableStateOf(false) }
     var showCompanion by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(todayEntry) {
+        if (todayEntry > 0) nav.navigate(TODAY) { launchSingleTop = true }
+    }
     LaunchedEffect(companionEntry) { if (companionEntry > 0) showCompanion = true }
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
     var reader by remember { mutableStateOf<WebSource?>(null) }
@@ -274,6 +284,10 @@ private fun Workspace(
                 DeviceScreen(model.device, state.deviceSkills, model::saveDeviceSkill, model::removeDeviceSkill) {
                     nav.popBackStack()
                 }
+            }
+            composable(BUILDER) { BuilderScreen { nav.popBackStack() } }
+            composable(TODAY) {
+                TodayScreen(model, state, shared, { nav.navigate(DEVICE) }) { nav.popBackStack() }
             }
             composable(READER) {
                 val source =
@@ -411,6 +425,8 @@ private fun openCommand(
         ChatCommand.New -> model.newChat()
         ChatCommand.Stop -> model.stopAll()
         ChatCommand.Settings -> nav.open(Tab.Settings)
+        ChatCommand.Builder -> nav.navigate(BUILDER) { launchSingleTop = true }
+        ChatCommand.Today -> nav.navigate(TODAY) { launchSingleTop = true }
         ChatCommand.Device -> nav.navigate(DEVICE) { launchSingleTop = true }
         ChatCommand.Menu, ChatCommand.Companion -> Unit
     }

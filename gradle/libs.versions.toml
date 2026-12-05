@@ -1,4 +1,5 @@
 [versions]
+litert = "0.16.1"
 agp = "8.13.2"
 kotlin = "2.2.10"
 detekt = "2.0.0-alpha.0"
@@ -22,6 +23,7 @@ minSdk = "26"
 targetSdk = "36"
 
 [libraries]
+litert-lm = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litert" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }

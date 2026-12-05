@@ -32,12 +32,12 @@ import com.agnoton.app.companion.StopAll
 import com.agnoton.app.companion.TaskKind
 import com.agnoton.app.companion.scheduledResearch
 import com.agnoton.app.data.Boards
+import com.agnoton.app.data.BrainMode
 import com.agnoton.app.data.Conversation
 import com.agnoton.app.data.DeviceSession
 import com.agnoton.app.data.FoundationState
 import com.agnoton.app.data.Message
 import com.agnoton.app.data.Preferences
-import com.agnoton.app.data.ResearchMode
 import com.agnoton.app.data.Role
 import com.agnoton.app.data.WebSource
 import com.agnoton.app.data.boardStore
@@ -45,6 +45,10 @@ import com.agnoton.app.data.foundationStore
 import com.agnoton.app.device.DeviceControl
 import com.agnoton.app.device.DeviceRequest
 import com.agnoton.app.device.DeviceSkill
+import com.agnoton.app.extras.ConnectionKind
+import com.agnoton.app.extras.PrivacyHistory
+import com.agnoton.app.offline.OfflineModel
+import com.agnoton.app.offline.localReminder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -95,6 +99,7 @@ class FoundationViewModel(
     internal val explainers by lazy { Explainers(store, viewModelScope) }
     internal val boards by lazy { Boards(application.boardStore) }
     internal val device by lazy { DeviceControl(application, viewModelScope) }
+    private val offline by lazy { OfflineModel(application) }
     private val gateway by lazy(LazyThreadSafetyMode.NONE) { BrainGateway() }
     private val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     internal val approvals = Approvals()
@@ -153,10 +158,13 @@ class FoundationViewModel(
         minutes: Int,
     ): String {
         val prompt = content.trim()
+        val prefs = data.value?.preferences ?: Preferences()
         val problem =
             when {
                 prompt.isEmpty() || prompt.length > MAX_PROMPT_CHARS -> "Enter a short task first."
                 minutes !in 0..MAX_DELAY_MINUTES -> "Enter a task delay in minutes."
+                kind == TaskKind.Chat && !queuedCloudReady(prefs) ->
+                    "Enable cloud chat in Settings before queueing this prompt."
                 kind == TaskKind.Research && scheduledResearch(prompt) == null ->
                     "Enter a Background lookup such as “Search for Saturn” or “Who is Ada Lovelace?”"
                 else -> null
@@ -351,37 +359,44 @@ class FoundationViewModel(
         running?.cancel()
     }
 
+    @Suppress("CyclomaticComplexMethod")
     private suspend fun respond(prompt: String) {
         var progress: Reply? = null
         var completed = false
         try {
-            val mode = data.value?.preferences?.researchMode ?: ResearchMode.Background
-            val intent = agentIntent(prompt, mode)
-            val state = addTurn(prompt, localOnly = intent != null)
+            val prefs = data.value?.preferences ?: Preferences()
+            val network = hasNetwork()
+            val intent =
+                agentIntent(prompt, prefs.researchMode).takeUnless {
+                    offlineIdentity(it, prefs, network)
+                }
+            val reminder = localReminder(prompt)
+            val localAnswer = LocalBrain.answer(prompt)
+            val url = effectiveGateway(prefs)
+            val route = pickRoute(prefs.mode, prefs.allowCloud, url.isNotBlank(), network, localAnswer != null)
+            val localOnly = intent != null || reminder != null || route == Route.Local
+            val state = addTurn(prompt, localOnly = localOnly)
             val chat = checkNotNull(state.active)
             if (intent != null) {
                 progress = Reply(chat.id, brain = agentLabel(intent), localOnly = true)
                 replyValue.value = progress
                 val initial = progress
+                trackPublicResearch(intent, prefs)
                 val result = tasks.run(intent, state) { status -> replyValue.value = initial.copy(text = status) }
                 progress = initial.copy(text = result.text, sources = result.sources, steps = result.steps)
                 completed = true
                 taskEffect(result, chat.id)
                 return
             }
-            val localAnswer = LocalBrain.answer(prompt)
-            val settings = state.preferences
-            val url = effectiveGateway(settings)
-            val route =
-                pickRoute(settings.mode, settings.allowCloud, url.isNotBlank(), hasNetwork(), localAnswer != null)
-            progress = Reply(chat.id, brain = if (route == Route.Local) "Local" else "Gateway")
+            progress = Reply(chat.id, brain = if (localOnly) "Local" else "Gateway", localOnly = localOnly)
             replyValue.value = progress
-            if (route == Route.Local) {
-                val answer =
-                    localAnswer ?: "Local mode handles time and simple arithmetic. " +
-                        "Enable cloud chat in Settings for other questions."
+            if (reminder != null) {
+                val answer = scheduleCompanion(TaskKind.Reminder, reminder.subject, reminder.delayMinutes)
                 progress = progress.copy(text = answer)
+            } else if (route == Route.Local) {
+                progress = localReply(progress, prompt, localAnswer)
             } else {
+                PrivacyHistory.add(getApplication(), ConnectionKind.Gateway)
                 callGateway(state, url, chat.messages) { token ->
                     val current = checkNotNull(progress)
                     val text = current.text + token.text
@@ -402,6 +417,37 @@ class FoundationViewModel(
         } finally {
             finishReply(progress, completed)
         }
+    }
+
+    private fun offlineIdentity(
+        intent: AgentIntent?,
+        prefs: Preferences,
+        network: Boolean,
+    ): Boolean =
+        intent is AgentIntent.Search &&
+            intent.identify &&
+            (!network || prefs.mode == BrainMode.Private) &&
+            offline.available()
+
+    private fun trackPublicResearch(
+        intent: AgentIntent,
+        prefs: Preferences,
+    ) {
+        val research = intent is AgentIntent.Search || intent is AgentIntent.Browse || intent == AgentIntent.ReadMore
+        if (research && prefs.allowWeb && prefs.mode != BrainMode.Private) {
+            PrivacyHistory.add(getApplication(), ConnectionKind.PublicResearch)
+        }
+    }
+
+    private suspend fun localReply(
+        reply: Reply,
+        prompt: String,
+        deterministic: String?,
+    ): Reply {
+        if (deterministic != null) return reply.copy(text = deterministic)
+        val generated = offline.answer(prompt)
+        val fallback = "Try time, arithmetic, or a reminder. Download a model in Settings → Offline for chat."
+        return reply.copy(text = generated ?: fallback, brain = if (generated == null) "Local" else "On-device model")
     }
 
     private suspend fun taskEffect(
@@ -539,3 +585,6 @@ private const val MAX_MESSAGES = 16
 private const val MAX_CONVERSATIONS = 12
 private const val MAX_DEVICE_SKILLS = 24
 private const val CHECKING = "Checking gateway…"
+
+private fun queuedCloudReady(prefs: Preferences): Boolean =
+    prefs.allowCloud && prefs.mode != BrainMode.Private && effectiveGateway(prefs).isNotBlank()
