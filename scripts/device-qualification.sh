@@ -12,7 +12,7 @@ adb shell getprop ro.build.version.release > "$report/android-version.txt"
 adb shell getprop ro.build.version.sdk > "$report/android-api.txt"
 adb shell input keyevent 82
 adb install -r build/device-fixture/app-power-debug.apk
-since=$(adb shell date '+%m-%d %H:%M:%S.000' | tr -d '\r')
+since=$(adb shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')
 adb shell am instrument -w "$runner" > "$report/device-suite.txt" 2>&1 &
 instrumentation=$!
 for _ in {1..30}; do
