@@ -1,5 +1,6 @@
 package com.agnoton.app.extras
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -38,6 +39,7 @@ class TodayWidget : AppWidgetProvider() {
 
 class TodayTile : TileService() {
     @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         unlockAndRun {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

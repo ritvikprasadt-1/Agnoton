@@ -17,6 +17,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.security.DigestInputStream
 import java.security.MessageDigest
@@ -144,12 +145,14 @@ internal class OfflineModel(
                     Engine(config).use { engine ->
                         engine.initialize()
                         engine.createConversation().use { chat ->
-                            chat
-                                .sendMessage(prompt.take(MODEL_PROMPT_CHARS))
-                                .toString()
-                                .trim()
-                                .take(MODEL_REPLY_CHARS)
-                                .takeIf(String::isNotBlank)
+                            val text = StringBuilder()
+                            withTimeoutOrNull(MODEL_TIMEOUT) {
+                                chat.sendMessageAsync(prompt.take(MODEL_PROMPT_CHARS)).collect { token ->
+                                    val remaining = MODEL_REPLY_CHARS - text.length
+                                    if (remaining > 0) text.append(token.toString().take(remaining))
+                                }
+                            }
+                            text.toString().trim().takeIf(String::isNotBlank)
                         }
                     }
                 } catch (_: LinkageError) {
@@ -176,6 +179,7 @@ private const val REQUIRED_DISK = 800L * MIB
 private const val MODEL_BYTES = 373_719_040L
 private const val DOWNLOAD_ID = "download_id"
 private const val MODEL_FILE = "smollm2-360m.litertlm"
+private const val MODEL_TIMEOUT = 45_000L
 private const val MODEL_CONTEXT = 768
 private const val MODEL_PROMPT_CHARS = 1200
 private const val MODEL_REPLY_CHARS = 2400

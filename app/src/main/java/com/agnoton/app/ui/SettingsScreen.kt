@@ -118,7 +118,7 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = model::clearShareGrants) { Text("Clear share approvals") }
             OutlinedButton(onClick = onMemory) { Text("Open Memory") }
         }
-        SettingsSection("Offline") { OfflineSettings() }
+        SettingsSection("Offline") { OfflineSettings(prefs.dictationLanguage) }
         SettingsSection("Companion") {
             CompanionSetup(prefs, model)
         }

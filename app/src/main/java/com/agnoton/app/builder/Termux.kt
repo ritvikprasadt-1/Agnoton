@@ -26,7 +26,9 @@ internal object Termux {
         if (ContextCompat.checkSelfPermission(context, TERMUX_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
             return "Grant Agnoton the Termux Run Command permission."
         }
-        val dataDir = context.packageManager.getApplicationInfo("com.termux", 0).dataDir
+        val dataDir =
+            runCatching { context.packageManager.getApplicationInfo("com.termux", 0).dataDir }.getOrNull()
+                ?: return "Termux is no longer available."
         val python = File(dataDir, "files/usr/bin/python").absolutePath
         val id = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<String>()

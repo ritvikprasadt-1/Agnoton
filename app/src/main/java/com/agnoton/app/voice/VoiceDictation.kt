@@ -2,6 +2,8 @@ package com.agnoton.app.voice
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -13,6 +15,7 @@ import androidx.compose.runtime.setValue
 import com.agnoton.app.data.DictationLanguage
 import com.agnoton.app.extras.ConnectionKind
 import com.agnoton.app.extras.PrivacyHistory
+import kotlinx.coroutines.delay
 
 internal enum class VoicePhase { Idle, Listening, Finishing }
 
@@ -32,13 +35,14 @@ internal class VoiceDictation(
     ) {
         if (phase != VoicePhase.Idle) return
         try {
-            val engine = createEngine(system) ?: return
+            val useSystem = system && validatedNetwork(context)
+            val engine = createEngine(useSystem) ?: return
             recognizer = engine
             engine.setRecognitionListener(Listener(engine, language))
             phase = VoicePhase.Listening
             status = "Listening…"
-            if (system) PrivacyHistory.add(context, ConnectionKind.SystemSpeech)
-            engine.startListening(intent(language, system))
+            if (useSystem) PrivacyHistory.add(context, ConnectionKind.SystemSpeech)
+            engine.startListening(intent(language, useSystem))
         } catch (_: RuntimeException) {
             cancel("The speech service couldn't start. Try again or check Voice settings.")
         }
@@ -136,6 +140,37 @@ internal class VoiceDictation(
 
 internal fun onDeviceDictationAvailable(context: Context): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+
+@Suppress("ReturnCount")
+internal suspend fun requestOfflineSpeechPack(
+    context: Context,
+    language: DictationLanguage,
+): String {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !onDeviceDictationAvailable(context)) {
+        return "This phone's speech service manages language packs in Android Settings."
+    }
+    val recognizer =
+        runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
+            ?: return "The on-device recognizer could not start."
+    return try {
+        recognizer.triggerModelDownload(intent(language, system = false))
+        delay(PACK_REQUEST_MS)
+        "Android received the ${language.label} speech pack request."
+    } catch (_: RuntimeException) {
+        "Android could not start the speech pack request."
+    } finally {
+        recognizer.destroy()
+    }
+}
+
+private fun validatedNetwork(context: Context): Boolean {
+    val manager = context.getSystemService(ConnectivityManager::class.java)
+    return manager
+        .getNetworkCapabilities(manager.activeNetwork)
+        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+}
+
+private const val PACK_REQUEST_MS = 900L
 
 private fun intent(
     language: DictationLanguage,

@@ -14,7 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.agnoton.app.data.DictationLanguage
 import com.agnoton.app.offline.OfflineModel
+import com.agnoton.app.voice.requestOfflineSpeechPack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -22,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun OfflineSettings() {
+internal fun OfflineSettings(language: DictationLanguage) {
     val context = LocalContext.current
     val app = context.applicationContext
     val model = remember(app) { OfflineModel(app) }
@@ -58,6 +60,9 @@ internal fun OfflineSettings() {
             scope.launch { notice = if (model.remove()) "Local model removed." else "No installed model to remove." }
         }) { Text("Remove model or cancel download") }
     }
+    OutlinedButton(onClick = {
+        scope.launch { notice = requestOfflineSpeechPack(context, language) }
+    }) { Text("Download ${language.label} speech pack") }
     OutlinedButton(onClick = {
         try {
             context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
