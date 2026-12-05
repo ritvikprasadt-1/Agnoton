@@ -230,6 +230,7 @@ verify_offline() {
   navigate "Canvas" "Open boards"
   wait_label "A lighthouse in space" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/cached-airplane.png"
+  bash scripts/beta-device-check.sh "$play" "$evidence_dir/offline-device"
   printf '%s\n' 'Airplane mode verified local arithmetic, reminder, saved explainer, Builder preview and Today.' \
     | tee "$evidence_dir/offline-smoke.txt"
 }

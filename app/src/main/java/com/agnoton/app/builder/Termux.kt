@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 import java.util.UUID
 
 internal object Termux {
@@ -25,6 +26,8 @@ internal object Termux {
         if (ContextCompat.checkSelfPermission(context, TERMUX_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
             return "Grant Agnoton the Termux Run Command permission."
         }
+        val dataDir = context.packageManager.getApplicationInfo("com.termux", 0).dataDir
+        val python = File(dataDir, "files/usr/bin/python").absolutePath
         val id = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<String>()
         pending[id] = deferred
@@ -38,7 +41,7 @@ internal object Termux {
                 )
             val command =
                 commandIntent()
-                    .putExtra("com.termux.RUN_COMMAND_PATH", PYTHON)
+                    .putExtra("com.termux.RUN_COMMAND_PATH", python)
                     .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arguments(pythonSource))
                     .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                     .putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", callback)
@@ -83,7 +86,6 @@ class TermuxResultReceiver : BroadcastReceiver() {
 }
 
 internal const val TERMUX_PERMISSION = "com.termux.permission.RUN_COMMAND"
-private const val PYTHON = "/data/data/com.termux/files/usr/bin/python"
 private const val RESULT_PREFIX = "com.agnoton.termux.RESULT."
 private const val RESULT_TIMEOUT = 20_000L
 private const val RESULT_LIMIT = 2_000
