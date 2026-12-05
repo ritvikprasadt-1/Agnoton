@@ -167,7 +167,26 @@ verify_companion() {
   done
   adb shell am start -W -a android.intent.action.ASSIST -n "$play/com.agnoton.app.MainActivity"
   wait_label "Companion" >/dev/null
-  printf '%s\n' 'Scheduled work, process restart, the assistant entry, and all three Stop routes passed.' \
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  research_prompt 'Remember%scompanion%sfixture'
+  wait_label "Saved to memory on this phone." >/dev/null
+  for _ in 1 2 3 4; do
+    if dump && ! find_label "Memory saved" >/dev/null; then break; fi
+    sleep 1
+  done
+  research_prompt 'Forget%scompanion%sfixture'
+  wait_label "Forget this memory?" >/dev/null
+  for _ in 1 2 3 4 5; do
+    adb shell dumpsys activity services "$play/com.agnoton.app.companion.CompanionService" \
+      > "$evidence_dir/companion-foreground.txt"
+    if grep -Fq 'foregroundId=610' "$evidence_dir/companion-foreground.txt"; then break; fi
+    sleep 1
+  done
+  grep -Fq 'foregroundId=610' "$evidence_dir/companion-foreground.txt"
+  tap "Cancel"
+  wait_label "Memory kept." >/dev/null
+  printf '%s\n' 'Scheduled work, process restart, assistant entry, live approval service and three Stop routes passed.' \
     | tee "$evidence_dir/companion-smoke.txt"
 }
 

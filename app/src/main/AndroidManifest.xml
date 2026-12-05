@@ -28,9 +28,9 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/canvas_exports" />
         </provider>
-        <receiver android:name=".companion.CompanionStopReceiver" android:exported="false" />
+        <receiver android:name="com.agnoton.app.companion.CompanionStopReceiver" android:exported="false" />
         <service
-            android:name=".companion.CompanionService"
+            android:name="com.agnoton.app.companion.CompanionService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
