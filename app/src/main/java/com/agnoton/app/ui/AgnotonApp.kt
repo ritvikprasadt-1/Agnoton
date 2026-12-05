@@ -175,7 +175,7 @@ private fun Workspace(
         snackbarHost = { SnackbarHost(messages) },
         floatingActionButtonPosition = if (orbAtStart) FabPosition.Start else FabPosition.End,
         floatingActionButton = {
-            val canFloat = route == Tab.History.route || route == Tab.Settings.route
+            val canFloat = route == Tab.History.route
             if (canFloat && safeCompanion && state.preferences.companionEnabled) {
                 FloatingCompanion(state.preferences.reduceMotion, { orbAtStart = it }) { showCompanion = true }
             }
