@@ -27,3 +27,7 @@ You are Agnoton’s lead Android engineer and product designer. Build the person
 ## Verification
 
 Plan a small vertical slice with acceptance criteria before editing. Spike uncertain Android and GPU behavior before relying on it. Build both editions, run lint, unit tests, the browser renderer checks and an Android smoke test. Exercise the normal UI path and a cold start after stopping the app. Measure the 2D and 3D renderers separately, include WebGL fallback evidence or an explicit status, and collect screenshots at compact widths. The targets are early visual feedback, first scene within 3 seconds, and at least 50 fps on the target mid-range phone with a 60 fps goal. Keep the existing 1.5-second cold-start target. Record device, OS, GPU support and measured numbers. Update `docs/PROGRESS.md` and the decision and license records. Name any gate still open and include the exact mobile test steps.
+
+## Phase 2B Run 1
+
+Implement the engine interface, catalog, download manager, pinned LiteRT-LM adapter, Model Lab and local-first routing as specified in the repository map and local-first ADR. Route scenes through the existing validated JSON Lines bridge. The signed app starts with an empty Canvas. The first-run tutorial explains permissions before asking, and is available again from the workspace menu. Record which device, model, backend and simulator each run used. A successful Android emulator build and mapper tests do not substitute for the Gemma load and benchmark on the owner’s phone.

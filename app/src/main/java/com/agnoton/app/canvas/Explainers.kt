@@ -4,6 +4,10 @@ import androidx.datastore.core.DataStore
 import com.agnoton.app.brain.BrainGateway
 import com.agnoton.app.brain.GatewayException
 import com.agnoton.app.brain.STATUS_UNAUTHORIZED
+import com.agnoton.app.brain.local.EngineFailure
+import com.agnoton.app.brain.local.GenerationEvent
+import com.agnoton.app.brain.local.LocalBrainController
+import com.agnoton.app.brain.local.ModelManifest
 import com.agnoton.app.data.BrainMode
 import com.agnoton.app.data.DeviceSession
 import com.agnoton.app.data.FoundationState
@@ -40,9 +44,11 @@ internal data class ExplainerState(
     val illustration: IllustrationResult? = null,
 )
 
+@Suppress("TooManyFunctions")
 internal class Explainers(
     private val store: DataStore<FoundationState>,
     private val scope: CoroutineScope,
+    private val brain: LocalBrainController,
 ) {
     private val gateway by lazy { BrainGateway() }
     private val mutable = MutableStateFlow(ExplainerState())
@@ -71,6 +77,8 @@ internal class Explainers(
                     finish(id, "The explainer could not be verified by the canvas.")
                 } catch (cancel: CancellationException) {
                     throw cancel
+                } catch (error: EngineFailure) {
+                    finish(id, error.message)
                 } catch (error: GatewayException) {
                     finish(id, error.message.orEmpty())
                 } catch (_: Exception) {
@@ -137,6 +145,7 @@ internal class Explainers(
         mutable.value = mutable.value.copy(loading = false, message = "This explainer could not be validated.")
     }
 
+    @Suppress("ReturnCount")
     private suspend fun render(
         id: Int,
         topic: String,
@@ -149,11 +158,18 @@ internal class Explainers(
             mutable.value = ExplainerState(id, cached.topic, cached.lines)
             return
         }
+        val installed = if (data.preferences.localBrain.enabled) brain.ready() else null
+        if (installed != null) {
+            mutable.value = ExplainerState(id, topic, loading = true)
+            consumeLocal(id, installed, topic, context)
+            complete(id, topic, context)
+            return
+        }
         val url = effectiveGateway(data.preferences)
         if (!data.preferences.allowCloud || data.preferences.mode == BrainMode.Private || url.isBlank()) {
             mutable.value =
                 ExplainerState(
-                    message = "This topic needs a configured Brain Gateway. Try an offline plot or pendulum.",
+                    message = "Install a model in Model Lab or enable a Brain Gateway to create this explainer.",
                 )
             return
         }
@@ -167,6 +183,14 @@ internal class Explainers(
             session = openSession(url)
             consume(id, session, topic, sharePublic, context)
         }
+        complete(id, topic, context)
+    }
+
+    private suspend fun complete(
+        id: Int,
+        topic: String,
+        context: String,
+    ) {
         val completed = mutable.value
         if (completed.id != id || operation(completed.lines.lastOrNull()) != "end") {
             throw IOException("Incomplete explainer")
@@ -179,6 +203,43 @@ internal class Explainers(
             }
         }
         finish(id, "")
+    }
+
+    @Suppress("CyclomaticComplexMethod")
+    private suspend fun consumeLocal(
+        id: Int,
+        model: ModelManifest,
+        topic: String,
+        context: String,
+    ) {
+        val pending = StringBuilder()
+
+        fun append(raw: String) {
+            val current = mutable.value
+            val line = raw.trim()
+            if (line.isBlank() || line == "```" || line == "```json") return
+            if (current.id != id || operation(line) !in OPS || current.lines.size >= LINE_LIMIT) {
+                throw IOException("The model returned an invalid scene.")
+            }
+            mutable.value = current.copy(lines = current.lines + line)
+        }
+        brain.scene(model, topic, context).collect { event ->
+            when (event) {
+                is GenerationEvent.Token -> {
+                    pending.append(event.text)
+                    if (pending.length > STREAM_LIMIT) throw IOException("The model scene exceeded the size limit.")
+                    var end = pending.indexOf("\n")
+                    while (end >= 0) {
+                        append(pending.substring(0, end))
+                        pending.delete(0, end + 1)
+                        end = pending.indexOf("\n")
+                    }
+                }
+                is GenerationEvent.Error -> throw EngineFailure(event.code, event.message)
+                GenerationEvent.Done -> if (pending.isNotBlank()) append(pending.toString())
+                else -> Unit
+            }
+        }
     }
 
     private suspend fun consume(

@@ -22,6 +22,10 @@ import com.agnoton.app.brain.LocalBrain
 import com.agnoton.app.brain.Route
 import com.agnoton.app.brain.STATUS_UNAUTHORIZED
 import com.agnoton.app.brain.StreamChunk
+import com.agnoton.app.brain.local.EngineFailure
+import com.agnoton.app.brain.local.GenerationEvent
+import com.agnoton.app.brain.local.LocalBrainController
+import com.agnoton.app.brain.local.ModelManifest
 import com.agnoton.app.brain.pickRoute
 import com.agnoton.app.canvas.Explainers
 import com.agnoton.app.companion.CompanionLive
@@ -96,7 +100,8 @@ class FoundationViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
     private val store = application.foundationStore
-    internal val explainers by lazy { Explainers(store, viewModelScope) }
+    internal val brain by lazy { LocalBrainController(application) }
+    internal val explainers by lazy { Explainers(store, viewModelScope, brain) }
     internal val boards by lazy { Boards(application.boardStore) }
     internal val device by lazy { DeviceControl(application, viewModelScope) }
     private val offline by lazy { OfflineModel(application) }
@@ -336,6 +341,7 @@ class FoundationViewModel(
             doctorValue.value =
                 try {
                     val config = gateway.check(url)
+                    if (data.value?.preferences?.allowCloud == true) brain.catalogOrder(config.preferredLocalModels)
                     if (config.available) {
                         "Connected · " + config.dailyEnergy + " replies per day"
                     } else {
@@ -359,21 +365,35 @@ class FoundationViewModel(
         running?.cancel()
     }
 
-    @Suppress("CyclomaticComplexMethod")
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     private suspend fun respond(prompt: String) {
         var progress: Reply? = null
         var completed = false
         try {
             val prefs = data.value?.preferences ?: Preferences()
             val network = hasNetwork()
+            val installed = if (prefs.localBrain.enabled) brain.ready() else null
             val intent =
                 agentIntent(prompt, prefs.researchMode).takeUnless {
-                    offlineIdentity(it, prefs, network)
+                    offlineIdentity(it, prefs, network) ||
+                        (
+                            it is AgentIntent.Search &&
+                                it.identify &&
+                                installed != null &&
+                                !prompt.contains(Regex("in (visible|background) mode", RegexOption.IGNORE_CASE))
+                        )
                 }
             val reminder = localReminder(prompt)
             val localAnswer = LocalBrain.answer(prompt)
             val url = effectiveGateway(prefs)
-            val route = pickRoute(prefs.mode, prefs.allowCloud, url.isNotBlank(), network, localAnswer != null)
+            val route =
+                pickRoute(
+                    prefs.mode,
+                    prefs.allowCloud,
+                    url.isNotBlank(),
+                    network,
+                    localAnswer != null || installed != null,
+                )
             val localOnly = intent != null || reminder != null || route == Route.Local
             val state = addTurn(prompt, localOnly = localOnly)
             val chat = checkNotNull(state.active)
@@ -394,7 +414,17 @@ class FoundationViewModel(
                 val answer = scheduleCompanion(TaskKind.Reminder, reminder.subject, reminder.delayMinutes)
                 progress = progress.copy(text = answer)
             } else if (route == Route.Local) {
-                progress = localReply(progress, prompt, localAnswer)
+                progress =
+                    if (localAnswer == null && installed != null) {
+                        streamLocal(progress, installed, chat.messages) { token ->
+                            progress = token
+                            replyValue.value = token
+                        }
+                    } else if (prefs.localBrain.enabled && localAnswer == null) {
+                        progress.copy(text = "Install a model in Settings → Model Lab or enable a Brain Gateway.")
+                    } else {
+                        localReply(progress, prompt, localAnswer)
+                    }
             } else {
                 PrivacyHistory.add(getApplication(), ConnectionKind.Gateway)
                 callGateway(state, url, chat.messages) { token ->
@@ -410,6 +440,8 @@ class FoundationViewModel(
             throw error
         } catch (error: FriendlyError) {
             noticeValue.value = error.message
+        } catch (error: EngineFailure) {
+            noticeValue.value = error.message
         } catch (error: GatewayException) {
             noticeValue.value = error.message
         } catch (_: Exception) {
@@ -417,6 +449,29 @@ class FoundationViewModel(
         } finally {
             finishReply(progress, completed)
         }
+    }
+
+    private suspend fun streamLocal(
+        initial: Reply,
+        model: ModelManifest,
+        messages: List<Message>,
+        onUpdate: (Reply) -> Unit,
+    ): Reply {
+        var current = initial.copy(brain = model.displayName)
+        onUpdate(current)
+        brain.chat(model, messages).collect { event ->
+            when (event) {
+                is GenerationEvent.Token -> {
+                    val text = current.text + event.text
+                    if (text.length > MAX_REPLY_CHARS) throw IOException("The local reply exceeded the display limit.")
+                    current = current.copy(text = text)
+                    onUpdate(current)
+                }
+                is GenerationEvent.Error -> throw EngineFailure(event.code, event.message)
+                else -> Unit
+            }
+        }
+        return current
     }
 
     private fun offlineIdentity(

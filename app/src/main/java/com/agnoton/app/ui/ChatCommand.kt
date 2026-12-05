@@ -13,5 +13,6 @@ internal enum class ChatCommand(
     Companion("/companion", "Companion"),
     Builder("/builder", "Builder"),
     Today("/today", "Today tools"),
+    Help("/help", "Help & setup"),
     Menu("/menu", "Open commands"),
 }

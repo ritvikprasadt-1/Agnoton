@@ -202,17 +202,45 @@ verify_offline() {
   [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
   launch "$power" | tee "$evidence_dir/power-launch.txt"
   grep -q 'Status: ok' "$evidence_dir/power-launch.txt"
+  wait_label "Meet Agnoton" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/first-run-guide.png"
   tap "Get started"
   wait_label "Message" >/dev/null
-  tap "Calculate 24 × 18"
+  research_prompt 'Calculate%s864/2'
   wait_label "432" >/dev/null
+  tap "Commands"
+  tap "Device control"
+  tap "Background"
+  tap "Test private display"
+  for _ in 1 2 3 4 5; do
+    if dump && grep -Eq 'rendered its own content|did not return|did not permit|could not create' "$ui_dump"; then break; fi
+    sleep 1
+  done
+  cp "$ui_dump" "$evidence_dir/private-display.xml"
+  adb exec-out screencap -p > "$evidence_dir/private-display.png"
   adb shell am force-stop "$power"
   launch "$play" | tee "$evidence_dir/play-launch.txt"
   grep -q 'Status: ok' "$evidence_dir/play-launch.txt"
+  wait_label "Meet Agnoton" >/dev/null
   tap "Get started"
   wait_label "Message" >/dev/null
-  tap "Calculate 24 × 18"
+  research_prompt 'Calculate%s864/2'
   wait_label "432" >/dev/null
+  tap "Commands"
+  dump
+  ! grep -Fq 'text="/history"' "$ui_dump"
+  tap "Help & setup"
+  wait_label "Choose permissions" >/dev/null
+  adb shell input keyevent 4
+  wait_label "Message" >/dev/null
+  navigate "Settings" "Appearance"
+  tap "Developer tools"
+  tap "Show Model Lab"
+  tap "Model Lab"
+  wait_label "Import file" >/dev/null
+  adb exec-out screencap -p > "$evidence_dir/model-lab.png"
+  adb shell input keyevent 4
+  navigate "Chat" "Message"
   research_prompt 'Remind%sme%sin%s1%sminute%sto%sstretch'
   wait_label "Task added to the queue." >/dev/null
   research_prompt '/builder'
@@ -233,12 +261,12 @@ verify_offline() {
   wait_label "Message" >/dev/null
   tap "Commands"
   tap "New chat"
-  tap "Animate a pulsar in 3D"
-  wait_label "A lighthouse in space" >/dev/null
+  research_prompt 'Animate%sa%s1%sm%spendulum'
+  wait_label "A swing losing energy" >/dev/null
   adb shell am force-stop "$play"
   launch "$play" >/dev/null
   navigate "Canvas" "Open boards"
-  wait_label "A lighthouse in space" >/dev/null
+  wait_label "A swing losing energy" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/cached-airplane.png"
   bash scripts/beta-device-check.sh "$play" "$evidence_dir/offline-device"
   if ! bash scripts/emulator-startup-profile.sh "$play" "$evidence_dir/offline-device" \
@@ -247,7 +275,7 @@ verify_offline() {
       >> "$evidence_dir/offline-device/profile-log.txt"
   fi
   printf '%s\n' 'Signed Play and Power verified local arithmetic in airplane mode.' \
-    'Signed Play also verified reminder creation, saved explainer, Builder preview and Today.' \
+    'Signed Play also verified the guide, menu, Model Lab entry, reminder, generated pendulum, Builder preview and Today.' \
     | tee "$evidence_dir/offline-smoke.txt"
 }
 
@@ -291,14 +319,14 @@ for edition in play power; do
   wait_label "Get started" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/$edition-welcome.png"
   tap "Get started"
-  wait_label "Calculate 24 × 18" >/dev/null
+  wait_label "Message" >/dev/null
   wait_label "Dictate" >/dev/null
   adb exec-out screencap -p > "$evidence_dir/$edition-chat.png"
 done
 
 play=${AGNOTON_PACKAGE_BASE:-com.agnoton.app}
 launch "$play" >/dev/null
-tap "Calculate 24 × 18"
+research_prompt 'Calculate%s864/2'
 wait_label "432" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-local-reply.png"
 tap "Commands"
@@ -306,7 +334,7 @@ wait_label "Open Canvas" >/dev/null
 adb shell input keyevent 4
 tap "Back to history"
 wait_label "Search chats" >/dev/null
-wait_label "Calculate 24 × 18" >/dev/null
+wait_label "Calculate 864/2" >/dev/null
 adb exec-out screencap -p > "$evidence_dir/play-history.png"
 navigate "Settings" "Appearance"
 tap "Reduce motion"

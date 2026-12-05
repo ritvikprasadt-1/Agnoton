@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      AGNOTON_PACKAGE_BASE: com.agnoton.app.offline82preview
-      AGNOTON_OFFLINE_ONLY: ${{ contains(github.event.head_commit.message || '', '[offline release]') }}
+      AGNOTON_PACKAGE_BASE: com.agnoton.app.phase2bpreview
+      AGNOTON_OFFLINE_ONLY: ${{ contains(github.event.head_commit.message || '', '[offline release]') || contains(github.event.head_commit.message || '', '[phase2b release]') }}
       AGNOTON_COMPANION_ONLY: ${{ contains(github.event.head_commit.message || '', '[companion release]') }}
       AGNOTON_RESEARCH_ONLY: ${{ contains(github.event.head_commit.message || '', '[research smoke]') || contains(github.event.head_commit.message || '', '[research release]') }}
     steps:
@@ -45,7 +45,7 @@ jobs:
           ./gradlew --console=plain -Pphase0SmokeSigning=true -PagnotonCanvasPreview=true check
           :app:lintPlayRelease :app:lintPowerRelease :app:assemblePlayRelease :app:assemblePowerRelease
       - name: Build the debug gateway fixture app
-        run: ./gradlew --console=plain -PagnotonCanvasPreview=true -PagnotonGatewayUrl=http://127.0.0.1:8788 :app:assemblePlayDebug
+        run: ./gradlew --console=plain -PagnotonCanvasPreview=true -PagnotonFixtureExamples=true -PagnotonGatewayUrl=http://127.0.0.1:8788 :app:assemblePlayDebug
       - name: Verify signatures and report APK sizes
         if: ${{ !contains(github.event.head_commit.message || '', '[research smoke]') }}
         run: |

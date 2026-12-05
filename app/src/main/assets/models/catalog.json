@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "id": "gemma-4-e2b-it",
+      "family": "Gemma 4",
+      "displayName": "Gemma 4 E2B IT",
+      "params": "E2B",
+      "quant": "LiteRT mixed precision",
+      "runtime": "LITERT_LM",
+      "files": [
+        {
+          "name": "gemma-4-E2B-it.litertlm",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN",
+        "AUDIO_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "B",
+      "minRamGb": 6,
+      "sourceRepo": "litert-community/gemma-4-E2B-it-litert-lm",
+      "experimental": false,
+      "notes": "Official Android checkpoint. The Lab verifies the file before loading."
+    },
+    {
+      "id": "gemma-4-e4b-it",
+      "family": "Gemma 4",
+      "displayName": "Gemma 4 E4B IT",
+      "params": "E4B",
+      "quant": "LiteRT mixed precision",
+      "runtime": "LITERT_LM",
+      "files": [
+        {
+          "name": "gemma-4-E4B-it.litertlm",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN",
+        "AUDIO_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "A",
+      "minRamGb": 8,
+      "sourceRepo": "litert-community/gemma-4-E4B-it-litert-lm",
+      "experimental": false,
+      "notes": "Official Android checkpoint. The Lab verifies the file before loading."
+    },
+    {
+      "id": "functiongemma-270m",
+      "family": "Gemma",
+      "displayName": "FunctionGemma 270M",
+      "params": "270M",
+      "quant": "Q8",
+      "runtime": "LITERT_LM",
+      "files": [
+        {
+          "name": "functiongemma.litertlm",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "LicenseRef-Gemma",
+      "commercialUseOk": false,
+      "modalities": [
+        "TEXT",
+        "TOOL_CALLS"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "A",
+      "minRamGb": 4,
+      "sourceRepo": "litert-community/functiongemma-mobile-actions_q8_ekv1024.litertlm",
+      "experimental": true,
+      "notes": "Gemma terms require owner approval before download."
+    },
+    {
+      "id": "embeddinggemma-300m",
+      "family": "Gemma",
+      "displayName": "EmbeddingGemma 300M",
+      "params": "300M",
+      "quant": "Mixed precision",
+      "runtime": "TFLITE",
+      "files": [
+        {
+          "name": "embeddinggemma.tflite",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "LicenseRef-Gemma",
+      "commercialUseOk": false,
+      "modalities": [
+        "EMBEDDINGS"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "A",
+      "minRamGb": 4,
+      "sourceRepo": "litert-community/embeddinggemma-300m",
+      "experimental": true,
+      "notes": "Gemma terms and an embeddings runtime require owner approval."
+    },
+    {
+      "id": "qwen3.5-0.8b",
+      "family": "Qwen",
+      "displayName": "Qwen3.5 0.8B",
+      "params": "0.8B",
+      "quant": "Q4",
+      "runtime": "LLAMA_CPP",
+      "files": [
+        {
+          "name": "model.gguf",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "B",
+      "minRamGb": 6,
+      "sourceRepo": "unsloth/Qwen3.5-0.8B-GGUF",
+      "experimental": true,
+      "notes": "Catalog entry only. Runtime pending."
+    },
+    {
+      "id": "qwen3.5-2b",
+      "family": "Qwen",
+      "displayName": "Qwen3.5 2B",
+      "params": "2B",
+      "quant": "Q4",
+      "runtime": "LLAMA_CPP",
+      "files": [
+        {
+          "name": "model.gguf",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "B",
+      "minRamGb": 6,
+      "sourceRepo": "unsloth/Qwen3.5-2B-GGUF",
+      "experimental": true,
+      "notes": "Catalog entry only. Runtime pending."
+    },
+    {
+      "id": "qwen3.5-4b",
+      "family": "Qwen",
+      "displayName": "Qwen3.5 4B",
+      "params": "4B",
+      "quant": "Q4",
+      "runtime": "LLAMA_CPP",
+      "files": [
+        {
+          "name": "model.gguf",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "A",
+      "minRamGb": 8,
+      "sourceRepo": "unsloth/Qwen3.5-4B-GGUF",
+      "experimental": true,
+      "notes": "Catalog entry only. Runtime pending."
+    },
+    {
+      "id": "qwen3.5-9b",
+      "family": "Qwen",
+      "displayName": "Qwen3.5 9B",
+      "params": "9B",
+      "quant": "Q4",
+      "runtime": "LLAMA_CPP",
+      "files": [
+        {
+          "name": "model.gguf",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "A",
+      "minRamGb": 8,
+      "sourceRepo": "unsloth/Qwen3.5-9B-GGUF",
+      "experimental": true,
+      "notes": "Catalog entry only. Runtime pending."
+    },
+    {
+      "id": "minicpm-v-4.6-1.3b",
+      "family": "MiniCPM",
+      "displayName": "MiniCPM-V 4.6 1.3B",
+      "params": "1.3B",
+      "quant": "Q4",
+      "runtime": "LLAMA_CPP",
+      "files": [
+        {
+          "name": "model.gguf",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "B",
+      "minRamGb": 6,
+      "sourceRepo": "openbmb/MiniCPM-V-4.6-gguf",
+      "experimental": true,
+      "notes": "Catalog entry only. Runtime pending."
+    },
+    {
+      "id": "minicpm-o-4.5-9b",
+      "family": "MiniCPM",
+      "displayName": "MiniCPM-o 4.5 9B",
+      "params": "9B",
+      "quant": "Q4",
+      "runtime": "LLAMA_CPP",
+      "files": [
+        {
+          "name": "model.gguf",
+          "url": "RESOLVE_AT_BUILD",
+          "sizeBytes": 0,
+          "sha256": "RESOLVE_AT_BUILD"
+        }
+      ],
+      "licenseSpdx": "Apache-2.0",
+      "commercialUseOk": true,
+      "modalities": [
+        "TEXT",
+        "VISION_IN"
+      ],
+      "contextTokens": 2048,
+      "recommendedTier": "A",
+      "minRamGb": 8,
+      "sourceRepo": "openbmb/MiniCPM-o-4_5-gguf",
+      "experimental": true,
+      "notes": "Catalog entry only. Runtime pending."
+    }
+  ]
+}

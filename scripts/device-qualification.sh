@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 report=build/device-evidence
 mkdir -p "$report"
-fixture_package=com.agnoton.app.offline82preview.power
+fixture_package=com.agnoton.app.phase2bpreview.power
 service="$fixture_package/com.agnoton.app.device.VisibleControlService"
 runner="$fixture_package/com.agnoton.app.device.DeviceInstrumentation"
 

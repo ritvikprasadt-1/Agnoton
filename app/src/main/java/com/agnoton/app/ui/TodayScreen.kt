@@ -3,11 +3,11 @@ package com.agnoton.app.ui
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 
 private enum class TodaySection { Briefing, Read, Study, Connections, Privacy }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TodayScreen(
     model: FoundationViewModel,
@@ -60,8 +61,8 @@ internal fun TodayScreen(
     ReadingColumn {
         TextButton(onClick = back) { Text("Back") }
         Text("Today", style = MaterialTheme.typography.headlineMedium)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
         ) {
             TodaySection.entries.forEach { item ->

@@ -8,23 +8,16 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,8 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -60,7 +51,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.agnoton.app.AgentEffect
 import com.agnoton.app.FoundationViewModel
-import com.agnoton.app.R
 import com.agnoton.app.canvas.CanvasScreen
 import com.agnoton.app.data.Appearance
 import com.agnoton.app.data.FoundationState
@@ -89,6 +79,8 @@ private const val MEMORY = "memory"
 private const val DEVICE = "device"
 private const val BUILDER = "builder"
 private const val TODAY = "today"
+private const val LAB = "model-lab"
+private const val GUIDE = "guide"
 
 @Composable
 internal fun AgnotonApp(
@@ -124,7 +116,7 @@ internal fun AgnotonApp(
                 current == null -> Opening(locked)
                 !current.preferences.onboarded -> {
                     Box {
-                        Onboarding { model.updatePreferences { it.copy(onboarded = true) } }
+                        GuideScreen(firstRun = true) { model.updatePreferences { it.copy(onboarded = true) } }
                         SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
                     }
                 }
@@ -144,56 +136,6 @@ private fun Opening(locked: Boolean) {
         CoreOrb(Modifier.size(AgnotonSize.orb), reduceMotion = locked)
         Text(if (locked) "Local storage unavailable" else "Agnoton", style = MaterialTheme.typography.headlineMedium)
         if (locked) Text("Close and reopen Agnoton to try again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun Onboarding(onContinue: () -> Unit) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
-        Column(
-            modifier =
-                Modifier
-                    .widthIn(max = AgnotonSize.readingWidth)
-                    .fillMaxSize()
-                    .padding(horizontal = AgnotonSpacing.large, vertical = AgnotonSpacing.inset),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            WelcomeContent(Modifier.weight(1f))
-            Spacer(Modifier.height(AgnotonSpacing.gap))
-            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text("Get started") }
-        }
-    }
-}
-
-@Composable
-private fun WelcomeContent(modifier: Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        CoreOrb(Modifier.size(AgnotonSize.orb))
-        Text(
-            stringResource(R.string.name_agnoton),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(AgnotonSpacing.small))
-        Text(
-            "A personal assistant for your phone.",
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(AgnotonSpacing.medium))
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-            Column(
-                Modifier.fillMaxWidth().padding(AgnotonSpacing.inset),
-                verticalArrangement = Arrangement.spacedBy(AgnotonSpacing.gap),
-            ) {
-                Text("Local by default", style = MaterialTheme.typography.titleMedium)
-                Text("Your chats stay encrypted on this phone. Enable cloud chat in Settings when you need it.")
-            }
-        }
     }
 }
 
@@ -272,7 +214,15 @@ private fun Workspace(
                     { nav.navigate(DOCTOR) },
                     { nav.navigate(MEMORY) },
                     { nav.navigate(DEVICE) },
+                    { nav.navigate(LAB) },
+                    { nav.navigate(GUIDE) },
                 )
+            }
+            composable(GUIDE) { GuideScreen(firstRun = false) { nav.popBackStack() } }
+            composable(LAB) {
+                if (com.agnoton.app.BuildConfig.DEBUG || state.preferences.localBrain.showLab) {
+                    ModelLab(state.preferences, model) { nav.popBackStack() }
+                }
             }
             composable(DOCTOR) {
                 DoctorScreen(state, model) { nav.popBackStack() }
@@ -426,6 +376,7 @@ private fun openCommand(
         ChatCommand.Stop -> model.stopAll()
         ChatCommand.Settings -> nav.open(Tab.Settings)
         ChatCommand.Builder -> nav.navigate(BUILDER) { launchSingleTop = true }
+        ChatCommand.Help -> nav.navigate(GUIDE) { launchSingleTop = true }
         ChatCommand.Today -> nav.navigate(TODAY) { launchSingleTop = true }
         ChatCommand.Device -> nav.navigate(DEVICE) { launchSingleTop = true }
         ChatCommand.Menu, ChatCommand.Companion -> Unit

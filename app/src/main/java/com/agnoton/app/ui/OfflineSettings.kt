@@ -48,7 +48,7 @@ internal fun OfflineSettings(language: DictationLanguage) {
     Text("SmolLM2 · 356 MiB", style = MaterialTheme.typography.titleMedium)
     Text(status)
     if (model.supported()) {
-        OutlinedButton(onClick = {
+        OutlinedButton(enabled = status == "Not installed" || status.startsWith("Download failed"), onClick = {
             scope.launch {
                 notice =
                     withContext(Dispatchers.IO) {

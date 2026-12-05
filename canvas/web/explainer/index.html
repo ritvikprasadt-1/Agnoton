@@ -25,37 +25,6 @@
         <button data-topic="Plot sin(x) from -6 to 6">Plot a sine wave</button>
       </div>
     </section>
-    <section id="story" aria-label="Board pages"></section>
-    <article id="livePage">
-    <div class="scene-heading">
-      <h2 id="chapter"></h2>
-      <span id="position"></span>
-    </div>
-    <div class="stage">
-      <svg id="board" viewBox="0 0 960 540" role="group" aria-label="Interactive visual canvas">
-        <title>Visual canvas</title>
-        <g id="content"></g>
-        <g id="annotations"></g>
-        <g id="vectors"></g>
-      </svg>
-      <div id="threeLayer" hidden></div>
-      <div id="inkLayer"></div>
-      <div id="viewActions" hidden>
-        <span id="viewBadge">3D model</span>
-        <div class="viewButtons">
-          <button id="rotateLeft" aria-label="Rotate model left">↶</button>
-          <button id="rotateRight" aria-label="Rotate model right">↷</button>
-        </div>
-      </div>
-      <button class="fit" id="fit" title="Reset view">Fit</button>
-    </div>
-      <p id="modelHint" hidden></p>
-      <div id="sources" aria-label="Sources"></div>
-    </article>
-    <section class="captions" aria-label="Scene narration">
-      <p id="caption"></p>
-    </section>
-    <p id="hint" role="status" aria-live="polite"></p>
     <div id="readingControls" class="reading-controls">
       <button id="play" aria-label="Play narration">Play</button>
       <details id="boardActions">
@@ -103,6 +72,38 @@
         </div>
       </details>
     </div>
+    <section id="story" aria-label="Board pages"></section>
+    <article id="livePage">
+    <div class="scene-heading">
+      <h2 id="chapter"></h2>
+      <span id="position"></span>
+    </div>
+    <div class="stage">
+      <svg id="board" viewBox="0 0 960 540" role="group" aria-label="Interactive visual canvas">
+        <title>Visual canvas</title>
+        <g id="content"></g>
+        <g id="annotations"></g>
+        <g id="vectors"></g>
+      </svg>
+      <div id="threeLayer" hidden></div>
+      <div id="inkLayer"></div>
+      <div id="viewActions" hidden>
+        <span id="viewBadge">3D model</span>
+        <div class="viewButtons">
+          <button id="rotateLeft" aria-label="Rotate model left">↶</button>
+          <button id="rotateRight" aria-label="Rotate model right">↷</button>
+        </div>
+      </div>
+      <button class="fit" id="fit" title="Reset view">Fit</button>
+    </div>
+      <p id="modelHint" hidden></p>
+      <div id="sources" aria-label="Sources"></div>
+    </article>
+    <section class="captions" aria-label="Scene narration">
+      <p id="caption"></p>
+    </section>
+    <p id="hint" role="status" aria-live="polite"></p>
+
   </main>
   <dialog id="libraryDialog" aria-label="Lesson library">
     <div class="dialog-title"><strong>Lesson library</strong><form method="dialog"><button aria-label="Close library">×</button></form></div>

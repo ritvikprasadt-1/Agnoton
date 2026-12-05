@@ -1,5 +1,6 @@
 package com.agnoton.app.data
 
+import com.agnoton.app.brain.local.LocalBrainFlags
 import com.agnoton.app.device.DeviceSkill
 import kotlinx.serialization.Serializable
 
@@ -63,6 +64,7 @@ data class Conversation(
 @Serializable
 data class Preferences(
     val onboarded: Boolean = false,
+    val localBrain: LocalBrainFlags = LocalBrainFlags(),
     val appearance: Appearance = Appearance.Dark,
     val reduceMotion: Boolean = false,
     val mode: BrainMode = BrainMode.Auto,
