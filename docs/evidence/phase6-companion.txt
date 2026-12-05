@@ -1,0 +1,18 @@
+Agnoton 0.7.0 companion qualification
+Source: 51fbc4f
+Android 16, sdk_gphone64_x86_64, Play debug fixture
+Both APKs passed release lint, build, signature and packaged manifest checks.
+The two companion unit tests passed in each edition.
+
+INSTRUMENTATION_RESULT: scheduled_work_completed=true
+INSTRUMENTATION_CODE: -1
+INSTRUMENTATION_RESULT: notification_stop=true
+INSTRUMENTATION_RESULT: restored_and_panel_stop=true
+INSTRUMENTATION_RESULT: volume_stop=true
+INSTRUMENTATION_CODE: -1
+Scheduled work, process restart, assistant entry, live approval service and three Stop routes passed.
+
+Foreground approval notification: ID 610, specialUse type, two actions and private visibility.
+The live approval was cancelled and the existing memory remained.
+Eight-hour idle, OPPO and Samsung battery settings, hardware volume-key routing and TalkBack are pending.
+CI: https://github.com/ritvikprasadt-1/Agnoton/actions/runs/47477484290
